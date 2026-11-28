@@ -1,0 +1,46 @@
+// Labels sit above PrimeNG's fields, which bring their own borders, rather than the floating
+// labels of the login forms (styles.scss .field), which suit plain inputs only.
+.reg-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin-bottom: 1.25rem;
+
+  > label,
+  > .label {
+    font-weight: 600;
+  }
+
+  .hint,
+  .field-error {
+    margin: 0;
+  }
+
+  // The body's 16px: anything smaller makes iPhones zoom in on focus.
+  input {
+    font-size: 1rem;
+  }
+}
+
+.photo {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.photo-preview {
+  width: 5rem;
+  height: 5rem;
+  flex-shrink: 0;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.photo-empty {
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--color-border);
+  color: var(--color-text-muted);
+  font-size: 2rem;
+}
