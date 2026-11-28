@@ -132,7 +132,7 @@
         invalidFileTypeMessageSummary="{0}:"
         invalidFileTypeMessageDetail="photos must be JPG, PNG or WebP."
         invalidFileSizeMessageSummary="{0}:"
-        invalidFileSizeMessageDetail="photos must be 5 MB or smaller."
+        invalidFileSizeMessageDetail="photos must be 15 MB or smaller."
         [chooseLabel]="photoPath() ? 'Change photo' : 'Choose photo'"
         chooseIcon="pi-camera"
         [disabled]="photoUploading()"
@@ -148,7 +148,7 @@
       } @else if (photoPath()) {
         Photo uploaded.
       } @else {
-        JPG, PNG or WebP, up to 5 MB. Other members see it in the mentor directory.
+        JPG, PNG or WebP, up to 15 MB. Other members see it in the mentor directory.
       }
     </p>
   </div>

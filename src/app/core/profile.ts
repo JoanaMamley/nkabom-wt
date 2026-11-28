@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { Api, ApiError } from './api';
 import { FIRESTORE_LOADER } from './firebase';
 import { UNREACHABLE } from './messages';
+import { PhotoResizer } from './photo-resize';
 
 // The rules for a member's details, as the Worker checks them (worker/src/model.ts and
 // worker/src/members.ts). The app checks them first so members see each problem beside its field
@@ -24,6 +25,13 @@ export const EARLIEST_BIRTH_DATE = '1900-01-01';
 /** FR-2.3: the photo types and size the Worker accepts (PHOTO_TYPES and MAX_PHOTO_BYTES). */
 export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+
+/**
+ * The largest photo a member may choose. Bigger than the Worker's limit, as the photo is resized
+ * to about 100 KB before it uploads (NKB-302) and many phones save photos over 5 MB. Not more, as
+ * opening a much bigger photo can run a low-end phone out of memory (FR-8.1).
+ */
+export const MAX_CHOSEN_PHOTO_BYTES = 15 * 1024 * 1024;
 
 /**
  * How long a photo upload may take. Longer than other calls (API_TIMEOUT_MS), as a 5 MB photo on
@@ -63,6 +71,7 @@ interface UploadLink {
 export class MyProfile {
   private readonly api = inject(Api);
   private readonly loadFirestore = inject(FIRESTORE_LOADER);
+  private readonly resizer = inject(PhotoResizer);
 
   /** The member's profile, or null if they have not registered yet. */
   async load(uid: string): Promise<MemberRecord | null> {
@@ -80,10 +89,12 @@ export class MyProfile {
   }
 
   /**
-   * Uploads a photo through a link the Worker signs (NKB-115) and gives the path to save in the
-   * profile. Throws an ApiError with the Worker's reason if it refuses the photo.
+   * Resizes a photo in the browser (NKB-302), uploads it through a link the Worker signs (NKB-115)
+   * and gives the path to save in the profile. Throws UnreadablePhotoError if the photo cannot be
+   * opened, and an ApiError with the Worker's reason if it refuses the photo.
    */
-  async uploadPhoto(file: File): Promise<string> {
+  async uploadPhoto(original: File): Promise<string> {
+    const file = await this.resizer.resize(original);
     const { url, path } = await this.api.post<UploadLink>('/v1/photos/upload-url', {
       contentType: file.type,
       size: file.size,

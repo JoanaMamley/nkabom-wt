@@ -16,9 +16,10 @@ import { SelectButton } from 'primeng/selectbutton';
 
 import { ApiError } from '../core/api';
 import { SOMETHING_WENT_WRONG } from '../core/messages';
+import { UnreadablePhotoError } from '../core/photo-resize';
 import {
   EARLIEST_BIRTH_DATE,
-  MAX_PHOTO_BYTES,
+  MAX_CHOSEN_PHOTO_BYTES,
   MAX_TEXT_LENGTH,
   MAX_YEARS_TO_GRADUATION,
   MIN_GRADUATION_YEAR,
@@ -43,8 +44,8 @@ const STAGE_OPTIONS: { label: string; value: Stage }[] = [
  * again (worker/src/members.ts). The photo uploads as soon as it is chosen, so the form sends only
  * where it was stored. Sending it makes the member pending (FR-2.9).
  *
- * Still to come: resizing the photo before it uploads (NKB-302), and the consent and constitution
- * ticks (NKB-303).
+ * The photo is resized in the browser before it uploads (NKB-302, core/photo-resize.ts). Still to
+ * come: the consent and constitution ticks (NKB-303).
  */
 @Component({
   selector: 'app-registration-form',
@@ -71,7 +72,7 @@ export class RegistrationForm {
   protected readonly maxTextLength = MAX_TEXT_LENGTH;
   protected readonly stageOptions = STAGE_OPTIONS;
   protected readonly photoTypes = PHOTO_TYPES.join(',');
-  protected readonly maxPhotoBytes = MAX_PHOTO_BYTES;
+  protected readonly maxPhotoBytes = MAX_CHOSEN_PHOTO_BYTES;
   protected readonly earliestBirthDate = localDate(EARLIEST_BIRTH_DATE);
   protected readonly latestBirthDate = yesterday();
   /** Where the calendar opens before a date is chosen, nearer most members' birthdays than today. */
@@ -135,7 +136,11 @@ export class RegistrationForm {
       this.photoPath.set(await this.profile.uploadPhoto(file));
     } catch (error) {
       this.revokePreview();
-      this.photoError.set(error instanceof ApiError ? error.message : SOMETHING_WENT_WRONG);
+      this.photoError.set(
+        error instanceof ApiError || error instanceof UnreadablePhotoError
+          ? error.message
+          : SOMETHING_WENT_WRONG,
+      );
     }
     this.photoUploading.set(false);
   }
