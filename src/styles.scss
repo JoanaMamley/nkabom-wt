@@ -1,3 +1,6 @@
+// PrimeIcons, the icon font for PrimeNG and the app's own icons (NKB-214), such as pi-home.
+@use 'primeicons/primeicons.css';
+
 // Light and dark theme (NKB-108, FR-8.8 to FR-8.10). Pages use these custom properties, never raw
 // colours, so both modes stay readable. The colours come from the WomenTrust Graduate Association
 // logo (public/images/logo.svg): indigo #2d2151 and orange #d45b26. Indigo carries links, focus and

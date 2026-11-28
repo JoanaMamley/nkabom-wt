@@ -14,6 +14,13 @@
         var theme = localStorage.getItem('nkabom-theme');
         if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
       } catch (e) {}
+      // PrimeNG's dark mode class (core/primeng-theme.ts), from the choice or the device setting.
+      if (
+        theme === 'dark' ||
+        (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+      ) {
+        document.documentElement.classList.add('app-dark');
+      }
     </script>
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
     <link rel="icon" type="image/svg+xml" href="icons/mark.svg" />

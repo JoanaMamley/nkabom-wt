@@ -1,0 +1,83 @@
+// Rows with an icon and a label; the page that is open is filled with the brand colours, and the
+// theme row and Log out sit below a line at the bottom (NKB-214).
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 1rem 0.75rem;
+}
+
+// The pages scroll when there are more than fit, keeping the toggle and Log out in view.
+nav {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+h2 {
+  margin: 0 0 0.375rem;
+  padding: 0 0.75rem;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// Page links and Log out look alike.
+a,
+.log-out {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  // 44px tall: a comfortable touch target.
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-bg);
+  }
+
+  .pi {
+    font-size: 1.125rem;
+  }
+}
+
+// White on the button gradient, which has the contrast for it in both modes.
+a.active {
+  background: linear-gradient(135deg, var(--color-button-from), var(--color-button-to));
+  color: var(--color-on-brand);
+  font-weight: 600;
+}
+
+.bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
+}

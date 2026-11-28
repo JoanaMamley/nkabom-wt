@@ -125,6 +125,7 @@ export const AUDIT_ACTIONS = [
   'admin.deactivate',
   'admin.reactivate',
   'admin.delete',
+  'account.devDelete',
   'registration.approve',
   'registration.reject',
   'member.edit',

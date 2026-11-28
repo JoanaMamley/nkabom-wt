@@ -25,6 +25,7 @@ describe('Theme', () => {
   beforeEach(() => {
     localStorage.clear();
     delete document.documentElement.dataset['theme'];
+    document.documentElement.classList.remove('app-dark');
     meta = document.createElement('meta');
     meta.name = 'theme-color';
     document.head.append(meta);
@@ -48,6 +49,22 @@ describe('Theme', () => {
     expect(theme.mode()).toBe('dark');
     expect(document.documentElement.dataset['theme']).toBeUndefined();
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
+  });
+
+  it("marks dark mode for PrimeNG, from the device or the user's choice (NKB-214)", () => {
+    const device = stubDevice(true);
+    const theme = create();
+    const root = document.documentElement;
+    expect(root.classList).toContain('app-dark');
+
+    theme.toggle();
+    TestBed.tick();
+    expect(root.classList).not.toContain('app-dark');
+
+    device.set(false);
+    theme.toggle();
+    TestBed.tick();
+    expect(root.classList).toContain('app-dark');
   });
 
   it('keeps following the device while the user has not chosen', () => {

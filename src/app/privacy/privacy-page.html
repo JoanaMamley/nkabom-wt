@@ -1,4 +1,6 @@
 <article class="notice">
+  <!-- For someone logged out, reading this before logging in or signing up (NKB-214). -->
+  <app-back-to-login />
   <h1>Privacy notice</h1>
   <p class="updated">Last updated 27 November 2026</p>
 
@@ -8,130 +10,146 @@
     (Act 843).
   </p>
 
-  <section id="collected" aria-labelledby="collected-title">
-    <h2 id="collected-title">What we collect</h2>
-    <p>When you register, we ask for:</p>
-    <ul>
-      <li>your first name(s) and surname</li>
-      <li>your date of birth</li>
-      <li>whether you are a student or working, and your course of study or occupation</li>
-      <li>the year you graduated, or expect to graduate, from tertiary education</li>
-      <li>a profile photo</li>
-    </ul>
-    <p>
-      We also keep your email address, so you can log in and we can send you messages, and a record
-      of the constitution version you accepted. If you use mentorship, we keep the requests you send
-      and receive. If you turn on notifications, we keep a code for each device that receives them.
-    </p>
-    <p>
-      If you log in with Google, Google gives us your email address, and the name and profile
-      picture on your Google account. Your login keeps them, but your Nkabom profile uses only the
-      name and photo you give on the registration form.
-    </p>
-    <p>We do not use advertising or tracking, and we never sell your data.</p>
-  </section>
+  <!-- A menu of the sections, beside them on a computer and above them on a phone, showing one
+       section at a time (NKB-214). Each has its own address, such as /privacy#rights. -->
+  <div class="layout">
+    <app-section-menu
+      [sections]="sections"
+      path="/privacy"
+      label="Sections of the privacy notice"
+      [shown]="shown()"
+    />
+    <div class="content">
+      <section id="collected" aria-labelledby="collected-title" [hidden]="shown() !== 'collected'">
+        <h2 id="collected-title">1. What we collect</h2>
+        <p>When you register, we ask for:</p>
+        <ul>
+          <li>your first name(s) and surname</li>
+          <li>your date of birth</li>
+          <li>whether you are a student or working, and your course of study or occupation</li>
+          <li>the year you graduated, or expect to graduate, from tertiary education</li>
+          <li>a profile photo</li>
+        </ul>
+        <p>
+          We also keep your email address, so you can log in and we can send you messages, and a
+          record of the constitution version you accepted. If you use mentorship, we keep the
+          requests you send and receive. If you turn on notifications, we keep a code for each
+          device that receives them.
+        </p>
+        <p>
+          If you log in with Google, Google gives us your email address, and the name and profile
+          picture on your Google account. Your login keeps them, but your Nkabom profile uses only
+          the name and photo you give on the registration form.
+        </p>
+        <p>We do not use advertising or tracking, and we never sell your data.</p>
+      </section>
 
-  <section id="why" aria-labelledby="why-title">
-    <h2 id="why-title">Why we collect it</h2>
-    <ul>
-      <li>to check you are a WomenTrust alumna before your account is approved</li>
-      <li>to show your profile in the member directory, so alumnae can find mentors</li>
-      <li>so the executives can remember members' birthdays</li>
-      <li>
-        to send you messages about your account, mentorship requests and changes to the constitution
-      </li>
-      <li>to keep the community's records up to date</li>
-    </ul>
-  </section>
+      <section id="why" aria-labelledby="why-title" [hidden]="shown() !== 'why'">
+        <h2 id="why-title">2. Why we collect it</h2>
+        <ul>
+          <li>to check you are a WomenTrust alumna before your account is approved</li>
+          <li>to show your profile in the member directory, so alumnae can find mentors</li>
+          <li>so the executives can remember members' birthdays</li>
+          <li>
+            to send you messages about your account, mentorship requests and changes to the
+            constitution
+          </li>
+          <li>to keep the community's records up to date</li>
+        </ul>
+      </section>
 
-  <section id="who-sees" aria-labelledby="who-sees-title">
-    <h2 id="who-sees-title">Who can see what</h2>
-    <ul>
-      <li>
-        <strong>The executives</strong>, who run the site as its admins, can see your full record.
-      </li>
-      <li>
-        <strong>Other approved members</strong> can see only your directory profile: your first
-        name, surname, photo, course or occupation, and graduation year. They never see your date of
-        birth.
-      </li>
-      <li>
-        <strong>Your email address</strong> is shared with another member only when one of you
-        accepts the other's mentorship request, and is hidden again when the mentorship ends.
-      </li>
-    </ul>
-    <p>Until your registration is approved, other members cannot see you at all.</p>
-  </section>
+      <section id="who-sees" aria-labelledby="who-sees-title" [hidden]="shown() !== 'who-sees'">
+        <h2 id="who-sees-title">3. Who can see what</h2>
+        <ul>
+          <li>
+            <strong>The executives</strong>, who run the site as its admins, can see your full
+            record.
+          </li>
+          <li>
+            <strong>Other approved members</strong> can see only your directory profile: your first
+            name, surname, photo, course or occupation, and graduation year. They never see your
+            date of birth.
+          </li>
+          <li>
+            <strong>Your email address</strong> is shared with another member only when one of you
+            accepts the other's mentorship request, and is hidden again when the mentorship ends.
+          </li>
+        </ul>
+        <p>Until your registration is approved, other members cannot see you at all.</p>
+      </section>
 
-  <section id="birthdays" aria-labelledby="birthdays-title">
-    <h2 id="birthdays-title">Birthdays</h2>
-    <p>
-      Once you are approved, your name and birthday are added to a Google Calendar shared only with
-      the executives, so they can remember your birthday. The calendar shows the day and month only:
-      never the year you were born, your age, your photo or anything else about you. We never send
-      you birthday messages from the site.
-    </p>
-  </section>
+      <section id="birthdays" aria-labelledby="birthdays-title" [hidden]="shown() !== 'birthdays'">
+        <h2 id="birthdays-title">4. Birthdays</h2>
+        <p>
+          Once you are approved, your name and birthday are added to a Google Calendar shared only
+          with the executives, so they can remember your birthday. The calendar shows the day and
+          month only: never the year you were born, your age, your photo or anything else about you.
+          We never send you birthday messages from the site.
+        </p>
+      </section>
 
-  <section id="where" aria-labelledby="where-title">
-    <h2 id="where-title">Where your data is kept</h2>
-    <p>
-      Nkabom runs on services from Google and Cloudflare. Google (Firebase) handles logging in, the
-      database and notifications, keeps the birthday calendar, and sends our emails through Gmail.
-      Cloudflare runs the site's server and stores photos and backups. Their servers may be outside
-      Ghana. They store and process your data only to run the site for us.
-    </p>
-  </section>
+      <section id="where" aria-labelledby="where-title" [hidden]="shown() !== 'where'">
+        <h2 id="where-title">5. Where your data is kept</h2>
+        <p>
+          Nkabom runs on services from Google and Cloudflare. Google (Firebase) handles logging in,
+          the database and notifications, keeps the birthday calendar, and sends our emails through
+          Gmail. Cloudflare runs the site's server and stores photos and backups. Their servers may
+          be outside Ghana. They store and process your data only to run the site for us.
+        </p>
+      </section>
 
-  <section id="how-long" aria-labelledby="how-long-title">
-    <h2 id="how-long-title">How long we keep it</h2>
-    <ul>
-      <li>
-        We keep your details while you are a member, and ask you once a year to check they are still
-        right.
-      </li>
-      <li>
-        If you ask us to delete your account, we remove your details, photo and birthday within 30
-        days.
-      </li>
-      <li>If your registration is not approved, we delete it after 30 days.</li>
-      <li>Backup copies are deleted automatically after 30 days.</li>
-      <li>
-        We keep a short record of what the executives do on the site, such as approving or deleting
-        an account, so the community's records can be checked.
-      </li>
-    </ul>
-  </section>
+      <section id="how-long" aria-labelledby="how-long-title" [hidden]="shown() !== 'how-long'">
+        <h2 id="how-long-title">6. How long we keep it</h2>
+        <ul>
+          <li>
+            We keep your details while you are a member, and ask you once a year to check they are
+            still right.
+          </li>
+          <li>
+            If you ask us to delete your account, we remove your details, photo and birthday within
+            30 days.
+          </li>
+          <li>If your registration is not approved, we delete it after 30 days.</li>
+          <li>Backup copies are deleted automatically after 30 days.</li>
+          <li>
+            We keep a short record of what the executives do on the site, such as approving or
+            deleting an account, so the community's records can be checked.
+          </li>
+        </ul>
+      </section>
 
-  <section id="rights" aria-labelledby="rights-title">
-    <h2 id="rights-title">Your rights</h2>
-    <ul>
-      <li><strong>See your data:</strong> your profile shows everything you gave us.</li>
-      <li><strong>Correct it:</strong> you can edit your profile at any time.</li>
-      <li>
-        <strong>Delete it:</strong> you can ask for your account and data to be deleted, as above.
-      </li>
-      <li>
-        <strong>Stop mentorship requests:</strong> you can turn them off in your profile at any
-        time.
-      </li>
-    </ul>
-    <p>
-      If you are unhappy with how we handle your data, you can also complain to Ghana's Data
-      Protection Commission.
-    </p>
-  </section>
+      <section id="rights" aria-labelledby="rights-title" [hidden]="shown() !== 'rights'">
+        <h2 id="rights-title">7. Your rights</h2>
+        <ul>
+          <li><strong>See your data:</strong> your profile shows everything you gave us.</li>
+          <li><strong>Correct it:</strong> you can edit your profile at any time.</li>
+          <li>
+            <strong>Delete it:</strong> you can ask for your account and data to be deleted, as
+            above.
+          </li>
+          <li>
+            <strong>Stop mentorship requests:</strong> you can turn them off in your profile at any
+            time.
+          </li>
+        </ul>
+        <p>
+          If you are unhappy with how we handle your data, you can also complain to Ghana's Data
+          Protection Commission.
+        </p>
+      </section>
 
-  <section id="contact" aria-labelledby="contact-title">
-    <h2 id="contact-title">Who to contact</h2>
-    @if (contact) {
-      <p>
-        For any question or request about your data, email
-        <a [href]="'mailto:' + contact">{{ contact }}</a
-        >.
-      </p>
-    } @else {
-      <p>For any question or request about your data, contact any of the executives.</p>
-    }
-  </section>
+      <section id="contact" aria-labelledby="contact-title" [hidden]="shown() !== 'contact'">
+        <h2 id="contact-title">8. Who to contact</h2>
+        @if (contact) {
+          <p>
+            For any question or request about your data, email
+            <a [href]="'mailto:' + contact">{{ contact }}</a
+            >.
+          </p>
+        } @else {
+          <p>For any question or request about your data, contact any of the executives.</p>
+        }
+      </section>
+    </div>
+  </div>
 </article>

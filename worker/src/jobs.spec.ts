@@ -259,13 +259,12 @@ describe('queued tasks', () => {
 
       await consume(env, message(MAX_ATTEMPTS));
 
-      expect(emailsSent().map(([, email]: unknown[]) => email)).toEqual([
-        expect.objectContaining({
-          to: 'efua@example.com',
-          subject: 'Nkabom scheduled task failed: sample',
-          text: expect.stringContaining('Sample task failed on purpose'),
-        }),
-        expect.objectContaining({ to: 'kojo@example.com' }),
+      expect(emailsSent().map(([, email, text]: unknown[]) => [email, text])).toEqual([
+        [
+          { to: 'efua@example.com', subject: 'Nkabom scheduled task failed: sample' },
+          expect.stringContaining('Sample task failed on purpose'),
+        ],
+        [expect.objectContaining({ to: 'kojo@example.com' }), expect.any(String)],
       ]);
       expect(status()).toMatchObject({ alertedAt: firestore.now });
 

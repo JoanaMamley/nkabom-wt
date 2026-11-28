@@ -1,22 +1,39 @@
-import { Routes } from '@angular/router';
+import { Route, Routes } from '@angular/router';
 
 import { AddAdminPage } from './admins/add-admin-page';
 import { AdminsPage } from './admins/admins-page';
-import { Access, defaultDeny } from './core/guards';
+import { environment } from '../environments/environment';
+import { ComingSoonPage } from './coming-soon/coming-soon-page';
+import { Access, defaultDeny, requireRole } from './core/guards';
 import { HomePage } from './home/home-page';
 import { LoginPage } from './login/login-page';
+import { MEMBER_ROLES, NAV_GROUPS, PRIMARY_ADMIN_ROLES } from './pages';
 import { ForgotPasswordPage } from './password-reset/forgot-password-page';
 import { ResetPasswordPage } from './password-reset/reset-password-page';
-import { PrivacyPage } from './privacy/privacy-page';
 import { CheckEmailPage } from './sign-up/check-email-page';
 import { SignUpPage } from './sign-up/sign-up-page';
 import { VerifyEmailPage } from './sign-up/verify-email-page';
-import { TermsPage } from './terms/terms-page';
 
 // fullScreen: the page brings its own layout (AuthLayout), so the app's header and footer hide.
 function open(access: Access, fullScreen = true) {
   return fullScreen ? { access, fullScreen } : { access };
 }
+
+/**
+ * A "Coming soon" page for each sidebar entry not built yet (pages.ts, NKB-214). Pages for members
+ * are open to every logged-in account; the rest are kept to their roles.
+ */
+const plannedPages: Route[] = NAV_GROUPS.flatMap(({ roles, pages }) =>
+  pages
+    .filter((page) => page.planned)
+    .map((page) => ({
+      path: page.link.slice(1),
+      component: ComingSoonPage,
+      title: `${page.label} · Nkabom`,
+      data: { page, roles },
+      ...(roles === MEMBER_ROLES ? {} : { canActivate: [requireRole] }),
+    })),
+);
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'login' },
@@ -39,13 +56,14 @@ export const routes: Routes = [
       },
       {
         path: 'privacy',
-        component: PrivacyPage,
+        // Loaded when opened, like the terms, so their menus never add to the first download.
+        loadComponent: () => import('./privacy/privacy-page').then((m) => m.PrivacyPage),
         data: open('public', false),
         title: 'Privacy notice · Nkabom',
       },
       {
         path: 'terms',
-        component: TermsPage,
+        loadComponent: () => import('./terms/terms-page').then((m) => m.TermsPage),
         data: open('public', false),
         title: 'Terms of service · Nkabom',
       },
@@ -86,6 +104,22 @@ export const routes: Routes = [
       // anyone else.
       { path: 'admins', component: AdminsPage, title: 'Admins · Nkabom' },
       { path: 'admins/new', component: AddAdminPage, title: 'Add an admin · Nkabom' },
+      // The pages still to be built, each saying so.
+      ...plannedPages,
+      // For development and testing only (NKB-214): never in production builds.
+      ...(environment.devTools
+        ? [
+            {
+              path: 'dev/accounts',
+              // Loaded only when opened, so its table never adds to the app's first download.
+              loadComponent: () =>
+                import('./dev-accounts/dev-accounts-page').then((m) => m.DevAccountsPage),
+              title: 'Accounts (testing) · Nkabom',
+              canActivate: [requireRole],
+              data: { roles: PRIMARY_ADMIN_ROLES },
+            },
+          ]
+        : []),
     ],
   },
   // A mistyped or old address goes to login, which sends anyone logged in on to their home page.

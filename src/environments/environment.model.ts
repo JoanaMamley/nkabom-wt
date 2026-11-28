@@ -11,6 +11,11 @@ export interface Environment {
    * variable.
    */
   privacyContact?: string;
+  /**
+   * Development and testing tools, such as the accounts page (NKB-214): on for local development
+   * and staging, never for production. The Worker has its own switch (DEV_TOOLS).
+   */
+  devTools?: boolean;
   /** Set only for local development against the Firebase Emulator Suite. */
   emulators?: {
     authUrl: string;

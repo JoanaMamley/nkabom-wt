@@ -1,0 +1,37 @@
+// Beside the sections on wider screens, staying in view. Narrower, as on a phone, it is left out
+// and the page shows every section in turn (privacy-page.scss) (NKB-214).
+:host {
+  display: none;
+
+  @media (min-width: 48rem) {
+    display: block;
+    position: sticky;
+    // At the top of the page area, which is what scrolls (app.scss).
+    top: 1rem;
+    flex: 0 0 17rem;
+  }
+}
+
+// PrimeNG's menu, full width, with the section on show marked as in the app's sidebar.
+:host ::ng-deep {
+  .p-menu {
+    width: 100%;
+  }
+
+  // 44px tall: a comfortable touch target.
+  .p-menu-item-link {
+    box-sizing: border-box;
+    min-height: 2.75rem;
+    line-height: 1.35;
+  }
+
+  .current-section .p-menu-item-link {
+    border-radius: var(--p-menu-item-border-radius, 0.5rem);
+    background: linear-gradient(135deg, var(--color-button-from), var(--color-button-to));
+    font-weight: 600;
+
+    .p-menu-item-label {
+      color: var(--color-on-brand);
+    }
+  }
+}

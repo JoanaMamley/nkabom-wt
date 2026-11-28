@@ -1,5 +1,5 @@
 .notice {
-  max-width: 40rem;
+  max-width: 60rem;
   margin: 0 auto;
   padding: 1rem 0 2rem;
 }
@@ -8,8 +8,45 @@
   color: var(--color-text-muted);
 }
 
+// On wider screens, the menu of sections (SectionMenu) beside the one section on show. Narrower,
+// as on a phone, there is no menu and every section shows, top to bottom (NKB-214). The terms
+// page uses these styles too.
+.layout {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  margin-top: 1.5rem;
+
+  @media (min-width: 48rem) {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+  max-width: 40rem;
+}
+
+section {
+  // Opening a section scrolls the page area to it, with a little room above its title.
+  scroll-margin-top: 1rem;
+
+  // Narrow screens show every section, including those the menu would hide.
+  @media (max-width: calc(48rem - 0.02px)) {
+    &[hidden] {
+      display: block;
+    }
+
+    & + section {
+      margin-top: 2rem;
+    }
+  }
+}
+
 h2 {
-  margin-top: 2rem;
+  margin-top: 0;
 }
 
 li + li {

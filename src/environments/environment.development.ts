@@ -4,6 +4,7 @@ import { Environment } from './environment.model';
 // The "demo-" project ID tells Firebase there is no real project, so no credentials are needed.
 export const environment: Environment = {
   production: false,
+  devTools: true,
   privacyContact: 'privacy@example.com',
   apiUrl: 'http://127.0.0.1:8787',
   emulators: {

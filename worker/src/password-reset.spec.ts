@@ -86,8 +86,8 @@ function reset(link: URL | Record<string, string>, password?: string, now = NOW)
 
 /** The links in the emails written to the log. */
 function sentLinks(): URL[] {
-  return (log.mock.calls as [string, { text: string }][])
-    .map(([, email]) => /http\S+reset-password\S+/.exec(email.text))
+  return (log.mock.calls as [string, unknown, string][])
+    .map(([, , text]) => /http\S+reset-password\S+/.exec(text))
     .filter((match) => match !== null)
     .map((match) => new URL(match[0]));
 }
@@ -117,14 +117,14 @@ describe('sendPasswordResetEmail', () => {
 
   it('greets a registered member by first name, and anyone else without one', async () => {
     await askForLink('ama@example.com');
-    let [, email] = log.mock.calls.at(-1) as [string, { text: string }];
-    expect(email.text).toMatch(/^Hello there,/);
+    let [, , text] = log.mock.calls.at(-1) as [string, unknown, string];
+    expect(text).toMatch(/^\nHello there,/);
 
     firestore.docs.set('members/ama', { firstNames: 'Ama Serwaa', surname: 'Mensah' });
     await askForLink('ama@example.com', NOW + RESEND_SECONDS * 1000);
-    [, email] = log.mock.calls.at(-1) as [string, { text: string }];
-    expect(email.text).toMatch(/^Hello Ama Serwaa,/);
-    expect(email.text).not.toContain('Mensah');
+    [, , text] = log.mock.calls.at(-1) as [string, unknown, string];
+    expect(text).toMatch(/^\nHello Ama Serwaa,/);
+    expect(text).not.toContain('Mensah');
   });
 
   it('answers the same and sends nothing when no password account uses the address', async () => {

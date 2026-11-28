@@ -30,6 +30,11 @@ export interface Env {
   GMAIL_APP_PASSWORD?: string;
   /** Secret: only if EMAIL_PROVIDER is brevo. */
   BREVO_API_KEY?: string;
+  /**
+   * "on" for the development accounts page (dev-accounts.ts, NKB-214): set locally and on staging,
+   * never in production, where its endpoints answer 404.
+   */
+  DEV_TOOLS?: string;
   PHOTOS: KVNamespace;
   BACKUPS: KVNamespace;
   /** The queue that runs scheduled tasks and bulk work (NKB-118). */

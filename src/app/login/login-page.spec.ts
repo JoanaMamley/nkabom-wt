@@ -65,7 +65,7 @@ describe('LoginPage', () => {
         input.dispatchEvent(new Event('input'));
       }
       if (remember) {
-        page.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+        page.querySelector<HTMLInputElement>('.remember input[type="checkbox"]')!.click();
       }
       page.querySelector('form')!.dispatchEvent(new Event('submit'));
       await fixture.whenStable();
@@ -184,7 +184,7 @@ describe('LoginPage', () => {
 
     google().click();
     await TestBed.inject(ApplicationRef).whenStable();
-    page.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+    page.querySelector<HTMLInputElement>('.remember input[type="checkbox"]')!.click();
     await TestBed.inject(ApplicationRef).whenStable();
     google().click();
     await TestBed.inject(ApplicationRef).whenStable();

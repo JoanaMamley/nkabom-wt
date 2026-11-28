@@ -1,4 +1,5 @@
-import { signal } from '@angular/core';
+import { ViewportScroller } from '@angular/common';
+import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
@@ -8,6 +9,8 @@ import { Accounts } from './core/accounts';
 import { AppUpdates } from './core/app-updates';
 import { Connectivity } from './core/connectivity';
 import { FIREBASE_AUTH } from './core/firebase';
+import { PageScroller } from './core/page-scroller';
+import { Session } from './core/session';
 import { Theme } from './core/theme';
 
 describe('App', () => {
@@ -24,6 +27,7 @@ describe('App', () => {
       providers: [
         provideRouter(routes),
         provideServiceWorker('sw.js', { enabled: false }),
+        { provide: ViewportScroller, useClass: PageScroller },
         { provide: Connectivity, useValue: { online } },
         { provide: AppUpdates, useValue: updates },
         { provide: Theme, useValue: { mode: signal('light'), toggle: vi.fn() } },
@@ -69,7 +73,9 @@ describe('App', () => {
 
     expect(compiled.querySelector('header')).toBeNull();
     expect(compiled.querySelector('footer')).toBeNull();
-    expect(compiled.querySelector('app-auth-layout app-theme-toggle button')).not.toBeNull();
+    expect(
+      compiled.querySelector('app-auth-layout app-theme-toggle input[role="switch"]'),
+    ).not.toBeNull();
     expect(compiled.querySelector('app-auth-layout a[href="/privacy"]')?.textContent).toContain(
       'Privacy notice',
     );
@@ -93,12 +99,79 @@ describe('App', () => {
     expect(logo?.alt).toBe('WomenTrust Graduate Association');
   });
 
-  it("puts the logo's symbol beside the name in the header", async () => {
+  it("puts the logo's symbol beside the name at the left of the header (NKB-214)", async () => {
     const compiled = await render('/privacy');
 
     const brand = compiled.querySelector('header .brand');
-    expect(brand?.textContent?.trim()).toBe('Nkabom');
+    expect(brand?.textContent?.trim().replace(/\s+/g, ' ')).toBe('Nkabom WomensTrust');
     expect(brand?.querySelector('img')?.getAttribute('src')).toBe('icons/mark.svg');
+    expect(compiled.querySelector('header')?.firstElementChild).toBe(brand);
+  });
+
+  describe('the sidebar of pages (NKB-214)', () => {
+    it('is not shown to someone logged out', async () => {
+      const compiled = await render('/privacy');
+
+      expect(compiled.querySelector('app-side-nav')).toBeNull();
+      expect(compiled.querySelector('.menu-button')).toBeNull();
+    });
+
+    it('is shown once logged in, with a button that opens and closes it on a phone', async () => {
+      TestBed.inject(Session).signedIn.set(true);
+      const compiled = await render('/privacy');
+      const button = compiled.querySelector<HTMLButtonElement>('.menu-button')!;
+      const settle = () => TestBed.inject(ApplicationRef).whenStable();
+
+      expect(compiled.querySelector('aside#side-nav app-side-nav a[href="/home"]')).not.toBeNull();
+      expect(button.getAttribute('aria-controls')).toBe('side-nav');
+      expect(button.getAttribute('aria-expanded')).toBe('false');
+
+      button.click();
+      await settle();
+      expect(button.getAttribute('aria-expanded')).toBe('true');
+      expect(compiled.querySelector('aside')?.classList).toContain('open');
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await settle();
+      expect(button.getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement).toBe(button);
+
+      button.click();
+      await settle();
+      compiled.querySelector<HTMLElement>('.backdrop')!.click();
+      await settle();
+      expect(compiled.querySelector('aside')?.classList).not.toContain('open');
+    });
+
+    it('keeps the theme toggle in the header for someone logged out', async () => {
+      const compiled = await render('/privacy');
+
+      expect(compiled.querySelector('header app-theme-toggle')).not.toBeNull();
+    });
+
+    it('moves the theme toggle from the header to the sidebar once logged in', async () => {
+      TestBed.inject(Session).signedIn.set(true);
+      const compiled = await render('/privacy');
+
+      expect(compiled.querySelector('header app-theme-toggle')).toBeNull();
+      expect(compiled.querySelector('app-side-nav app-theme-toggle')).not.toBeNull();
+    });
+
+    it('shows once logged in, before the Worker gives the role or if it cannot be reached', async () => {
+      TestBed.inject(Session).signedIn.set(true);
+      const compiled = await render('/privacy');
+
+      expect(TestBed.inject(Session).role()).toBeNull();
+      expect(compiled.querySelector('app-side-nav a[href="/home"]')).not.toBeNull();
+      expect(compiled.querySelector('app-side-nav .log-out')).not.toBeNull();
+    });
+
+    it('is not on the full-screen pages', async () => {
+      TestBed.inject(Session).signedIn.set(true);
+      const compiled = await render('/login');
+
+      expect(compiled.querySelector('app-side-nav')).toBeNull();
+    });
   });
 
   it('links to the privacy notice (FR-1.13) and the terms from the footer', async () => {
@@ -112,6 +185,23 @@ describe('App', () => {
       ['Privacy notice', '/privacy'],
       ['Terms of service', '/terms'],
     ]);
+  });
+
+  it('says who powers Nkabom in the footer (NKB-214)', async () => {
+    const compiled = await render('/privacy');
+
+    expect(compiled.querySelector('footer .powered-by')?.textContent?.trim()).toBe(
+      'Powered by the WomensTrust Graduate Association',
+    );
+  });
+
+  it('scrolls the page between the header and the footer, which stay put (NKB-214)', async () => {
+    const compiled = await render('/privacy');
+
+    // The footer comes after the page, outside it, so it never scrolls away.
+    const main = compiled.querySelector('main')!;
+    expect(main.contains(compiled.querySelector('footer'))).toBe(false);
+    expect(TestBed.inject(ViewportScroller)).toBeInstanceOf(PageScroller);
   });
 
   it('shows the terms of service at /terms', async () => {
@@ -130,7 +220,7 @@ describe('App', () => {
     online.set(false);
     const compiled = await render();
 
-    expect(compiled.querySelector('header app-theme-toggle button')).not.toBeNull();
+    expect(compiled.querySelector('header app-theme-toggle input[role="switch"]')).not.toBeNull();
   });
 
   it('shows the offline page over the current page while offline', async () => {

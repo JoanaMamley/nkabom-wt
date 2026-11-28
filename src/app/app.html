@@ -2,11 +2,37 @@
      comes back, so the toggle is still on screen. -->
 @if (!fullScreen() || !online()) {
   <header class="app-header">
+    <!-- The logo and name at the top left, with the menu button and toggle at the right (NKB-214). -->
     <span class="brand">
       <img src="icons/mark.svg" alt="" width="271" height="361" />
-      Nkabom
+      Nkabom <span class="brand-org">WomensTrust</span>
     </span>
-    <app-theme-toggle />
+    <div class="header-end">
+      <!-- On a phone the sidebar is a menu this button opens (NKB-214). -->
+      @if (showNav()) {
+        <button
+          #menuButton
+          type="button"
+          class="menu-button"
+          aria-controls="side-nav"
+          [attr.aria-expanded]="menuOpen()"
+          [attr.aria-label]="menuOpen() ? 'Close menu' : 'Open menu'"
+          (click)="menuOpen.set(!menuOpen())"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            @if (menuOpen()) {
+              <path d="M6 6l12 12M18 6L6 18" />
+            } @else {
+              <path d="M4 7h16M4 12h16M4 17h16" />
+            }
+          </svg>
+        </button>
+      }
+      <!-- Logged in, the toggle is in the sidebar instead, above Log out. -->
+      @if (!showNav()) {
+        <app-theme-toggle />
+      }
+    </div>
   </header>
 }
 
@@ -15,18 +41,33 @@
 }
 
 <!-- Hidden rather than removed while offline, so a half-filled form survives a dropped connection. -->
-<div [hidden]="!online()">
-  <main [class.full-screen]="fullScreen()">
-    <router-outlet />
-  </main>
-
-  @if (!fullScreen()) {
-    <footer class="app-footer">
-      <a routerLink="/privacy">Privacy notice</a>
-      <span aria-hidden="true">·</span>
-      <a routerLink="/terms">Terms of service</a>
-    </footer>
+<div class="shell" [class.with-nav]="showNav()" [hidden]="!online()">
+  @if (showNav()) {
+    <aside id="side-nav" class="side-nav" [class.open]="menuOpen()">
+      <app-side-nav (chosen)="closeMenu()" />
+    </aside>
+    @if (menuOpen()) {
+      <div class="backdrop" aria-hidden="true" (click)="closeMenu()"></div>
+    }
   }
+
+  <div class="content">
+    <main [class.full-screen]="fullScreen()">
+      <router-outlet />
+    </main>
+
+    @if (!fullScreen()) {
+      <!-- Stays at the bottom of the screen; only the page above it scrolls (NKB-214). -->
+      <footer class="app-footer">
+        <p class="footer-links">
+          <a routerLink="/privacy">Privacy notice</a>
+          <span aria-hidden="true">·</span>
+          <a routerLink="/terms">Terms of service</a>
+        </p>
+        <p class="powered-by">Powered by the WomensTrust Graduate Association</p>
+      </footer>
+    }
+  </div>
 </div>
 
 <!-- Asks the user to sign in again when an action needs a recent sign-in (NKB-213). -->

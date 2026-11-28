@@ -68,6 +68,62 @@ export async function deleteAccount(env: Env, uid: string): Promise<void> {
   }
 }
 
+/** An account as the development accounts page lists it (dev-accounts.ts). */
+export interface ListedAccount {
+  uid: string;
+  email: string | null;
+  emailVerified: boolean;
+  disabled: boolean;
+  /** How the account logs in, such as password and google.com. */
+  providers: string[];
+  /** In milliseconds since 1970, or null if Firebase does not say. */
+  createdAt: number | null;
+  lastLoginAt: number | null;
+}
+
+/**
+ * Every account in the project, a page of 500 at a time, up to max. Only for the development
+ * accounts page (NKB-214), which staging and local development have and production does not. The
+ * Auth emulator has no paging (it refuses limit and offset) and gives every account at once.
+ */
+export async function listAccounts(env: Env, max = 5000): Promise<ListedAccount[]> {
+  const accounts: ListedAccount[] = [];
+  const paged = !emulated(env);
+  for (let offset = 0; offset < max; offset += 500) {
+    const { userInfo = [] } = (await post(env, ':query', {
+      returnUserInfo: true,
+      ...(paged ? { limit: '500', offset: String(offset) } : {}),
+    })) as {
+      userInfo?: {
+        localId: string;
+        email?: string;
+        emailVerified?: boolean;
+        disabled?: boolean;
+        passwordHash?: string;
+        providerUserInfo?: { providerId: string }[];
+        createdAt?: string;
+        lastLoginAt?: string;
+      }[];
+    };
+    for (const user of userInfo) {
+      const providers = (user.providerUserInfo ?? []).map(({ providerId }) => providerId);
+      accounts.push({
+        uid: user.localId,
+        email: user.email ?? null,
+        emailVerified: user.emailVerified === true,
+        disabled: user.disabled === true,
+        providers: providers.length || !user.passwordHash ? providers : ['password'],
+        createdAt: user.createdAt ? Number(user.createdAt) : null,
+        lastLoginAt: user.lastLoginAt ? Number(user.lastLoginAt) : null,
+      });
+    }
+    if (!paged || userInfo.length < 500) {
+      break;
+    }
+  }
+  return accounts;
+}
+
 function isUserNotFound(error: unknown): boolean {
   return error instanceof Error && error.message.includes('USER_NOT_FOUND');
 }

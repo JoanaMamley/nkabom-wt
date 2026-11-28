@@ -167,10 +167,10 @@ describe('logOnly', () => {
     await logOnly().send(message);
 
     expect(fetch).not.toHaveBeenCalled();
-    expect(log).toHaveBeenCalledWith('Email not sent (EMAIL_PROVIDER=log)', {
-      to: 'ama@example.com',
-      subject: 'Welcome to Nkabom',
-      text: 'Hello Ama,',
-    });
+    expect(log).toHaveBeenCalledWith(
+      'Email not sent (EMAIL_PROVIDER=log)',
+      { to: 'ama@example.com', subject: 'Welcome to Nkabom' },
+      '\nHello Ama,\n',
+    );
   });
 });

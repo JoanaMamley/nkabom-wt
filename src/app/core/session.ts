@@ -66,6 +66,15 @@ export class Session {
   /** Set when a session has just expired, for the login page to say so. */
   readonly expiredMessage = signal<string | null>(null);
 
+  /** The logged-in account's role, as the Worker last gave it, or null while logged out. */
+  readonly role = signal<string | null>(null);
+
+  /**
+   * Whether someone is logged in with a confirmed address, known before the Worker answers, so
+   * the sidebar shows even when the Worker cannot be reached (NKB-214).
+   */
+  readonly signedIn = signal(false);
+
   private timer: ReturnType<typeof setInterval> | undefined;
   /** Whose session this is: stored records are kept per account, as tabs can differ. */
   private uid: string | null = null;
@@ -97,6 +106,8 @@ export class Session {
   async start(): Promise<Me> {
     const me = await this.api.get<Me>('/v1/me');
     this.uid = me.uid;
+    this.signedIn.set(true);
+    this.role.set(me.role);
     this.lastPing = Date.now();
     this.save({ ...me.session, lastActivity: Date.now() });
     this.watch();
@@ -109,10 +120,15 @@ export class Session {
    * Does nothing while already watching.
    */
   resume(): Promise<void> {
+    // A resume under way first: it starts watching before the Worker answers, and callers such as
+    // requireRole (core/guards.ts) wait for that answer, which brings the role.
+    if (this.resuming) {
+      return this.resuming;
+    }
     if (this.timer !== undefined) {
       return Promise.resolve();
     }
-    this.resuming ??= this.resumeNow().finally(() => (this.resuming = undefined));
+    this.resuming = this.resumeNow().finally(() => (this.resuming = undefined));
     return this.resuming;
   }
 
@@ -128,6 +144,7 @@ export class Session {
       return;
     }
     this.uid = user.uid;
+    this.signedIn.set(true);
     const stored = this.load();
     if (stored && this.isOver(stored)) {
       await this.expire();
@@ -162,6 +179,8 @@ export class Session {
       localStorage.removeItem(this.storageKey(this.uid));
     }
     this.uid = null;
+    this.signedIn.set(false);
+    this.role.set(null);
   }
 
   private recordActivity(): void {
@@ -204,7 +223,8 @@ export class Session {
   private async callWorker(): Promise<void> {
     this.lastPing = Date.now();
     try {
-      const { session } = await this.api.get<Me>('/v1/me');
+      const { role, session } = await this.api.get<Me>('/v1/me');
+      this.role.set(role);
       const stored = this.load();
       if (stored) {
         this.save({ ...session, lastActivity: stored.lastActivity });

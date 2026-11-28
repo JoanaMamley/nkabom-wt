@@ -59,8 +59,8 @@ afterEach(() => {
 
 /** The link in the last email written to the log. */
 function sentLink(): URL {
-  const [, email] = log.mock.calls.at(-1) as [string, { text: string }];
-  return new URL(/http\S+verify-email\S+/.exec(email.text)![0]);
+  const [, , text] = log.mock.calls.at(-1) as [string, unknown, string];
+  return new URL(/http\S+verify-email\S+/.exec(text)![0]);
 }
 
 function confirm(link: URL | Record<string, string>, now = NOW) {

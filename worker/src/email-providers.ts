@@ -99,16 +99,19 @@ export function brevo(apiKey: string): EmailProvider {
 /**
  * Writes the message to the Worker's log instead of sending it, for local development. Never use
  * it in a deployed Worker: the log would hold one-time links such as set-password links.
+ *
+ * The text goes as a plain string, after the address and subject: inside an object the log would
+ * quote each line and end it with \n', which then sticks to a link copied or clicked from it.
  */
 export function logOnly(): EmailProvider {
   return {
     name: 'log',
     async send(message) {
-      console.log('Email not sent (EMAIL_PROVIDER=log)', {
-        to: message.to.email,
-        subject: message.subject,
-        text: message.text,
-      });
+      console.log(
+        'Email not sent (EMAIL_PROVIDER=log)',
+        { to: message.to.email, subject: message.subject },
+        `\n${message.text}\n`,
+      );
     },
   };
 }
