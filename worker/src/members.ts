@@ -3,6 +3,8 @@ import type { Env } from './env';
 import { type Fields, runTransaction, SERVER_TIME, type Transaction } from './firestore';
 import { HttpError, json, readJson } from './http';
 import {
+  CONSTITUTION_INDEX,
+  type ConstitutionIndex,
   DIRECTORY,
   MAX_YEARS_TO_GRADUATION,
   MEMBERS,
@@ -33,19 +35,55 @@ export type MemberDetails = Pick<MemberProfile, (typeof DETAIL_FIELDS)[number]>;
 // record is for the admins to change.
 const EDITABLE_STATUSES: MemberStatus[] = ['pending', 'active'];
 
+/** The code with the refusal when the constitution changed while the member was registering. */
+export const CONSTITUTION_CHANGED = 'constitution-changed';
+
 /**
- * POST /v1/registration with every detail field: creates the caller's profile as pending
- * (FR-2.9). A user can register only once (FR-2.6).
+ * POST /v1/registration with every detail field, privacyConsent: true (FR-2.7) and the ID of the
+ * constitution version the member read and accepted, constitutionVersionId (FR-6.8): creates the
+ * caller's profile as pending (FR-2.9), recording the consent and the accepted version. A user
+ * can register only once (FR-2.6). The version must be the current one, so a member who started
+ * before a new version was published reads that one first.
  */
 export async function register(request: Request, env: Env, account: Account): Promise<Response> {
-  const details = await checkDetails(env, account.uid, await readJson(request), true);
+  const { privacyConsent, constitutionVersionId, ...body } = await readJson(request);
+  const details = await checkDetails(env, account.uid, body, true);
+  if (privacyConsent !== true) {
+    throw new HttpError(400, 'Agree to the privacy notice to register');
+  }
+  if (typeof constitutionVersionId !== 'string' || constitutionVersionId === '') {
+    throw new HttpError(400, 'Read and agree to the constitution to register');
+  }
 
   await runTransaction(env, async (tx) => {
-    const { profile, listed } = await readMember(tx, account.uid);
+    // One read for all three.
+    const [profile, listed, index] = (await tx.getAll(
+      `${MEMBERS}/${account.uid}`,
+      `${DIRECTORY}/${account.uid}`,
+      CONSTITUTION_INDEX,
+    )) as [MemberProfile | null, Fields | null, ConstitutionIndex | null];
     if (profile) {
       throw new HttpError(409, 'You have already registered');
     }
-    const created = { ...details, status: 'pending', createdAt: SERVER_TIME };
+    if (!index) {
+      throw new HttpError(409, 'Registration opens once the constitution has been published');
+    }
+    if (index.current.id !== constitutionVersionId) {
+      throw new HttpError(
+        409,
+        'A new version of the constitution has been published. Read it and tick again.',
+        CONSTITUTION_CHANGED,
+      );
+    }
+    const created = {
+      ...details,
+      status: 'pending',
+      privacyConsentAt: SERVER_TIME,
+      constitutionVersionId: index.current.id,
+      constitutionVersion: index.current.version,
+      constitutionAcceptedAt: SERVER_TIME,
+      createdAt: SERVER_TIME,
+    };
     tx.create(`${MEMBERS}/${account.uid}`, { ...created, updatedAt: SERVER_TIME });
     // A pending member is not listed, so this only removes an entry left over from before.
     syncDirectory(tx, account.uid, created as unknown as MemberProfile, listed);

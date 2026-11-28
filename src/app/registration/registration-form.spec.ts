@@ -1,9 +1,12 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { ApiError } from '../core/api';
+import { Constitution } from '../core/constitution';
 import { UnreadablePhotoError } from '../core/photo-resize';
 import { MAX_CHOSEN_PHOTO_BYTES, MyProfile } from '../core/profile';
-import { isoDate, RegistrationForm } from './registration-form';
+import { isoDate } from '../core/dates';
+import { RegistrationForm } from './registration-form';
 
 /** The parts of the form the tests reach into: PrimeNG's date picker and lists are set directly. */
 interface FormInternals {
@@ -13,16 +16,35 @@ interface FormInternals {
 
 describe('RegistrationForm (NKB-301)', () => {
   const profile = { register: vi.fn(), uploadPhoto: vi.fn() };
+  const version = (id: string, number: string) => ({
+    id,
+    version: number,
+    effectiveDate: '2026-11-01',
+    summary: 'Changes.',
+    publishedAt: new Date(),
+    publishedBy: 'Efua Asante',
+    text: `# Article 1: Name\nThe association is called Nkabom, version ${number}.`,
+  });
+  const constitution = { loadIndex: vi.fn(), loadVersion: vi.fn() };
+  const publishedVersion = (id: string, number: string) => {
+    constitution.loadIndex.mockResolvedValue({ current: version(id, number), versions: [] });
+    constitution.loadVersion.mockResolvedValue(version(id, number));
+  };
   const thisYear = new Date().getFullYear();
 
   beforeEach(() => {
     profile.register.mockReset().mockResolvedValue(undefined);
     profile.uploadPhoto.mockReset().mockResolvedValue('photos/ama/1234.jpg');
+    publishedVersion('v2', '2.0');
     URL.createObjectURL = vi.fn(() => 'blob:photo');
     URL.revokeObjectURL = vi.fn();
     TestBed.configureTestingModule({
       imports: [RegistrationForm],
-      providers: [{ provide: MyProfile, useValue: profile }],
+      providers: [
+        provideRouter([]),
+        { provide: MyProfile, useValue: profile },
+        { provide: Constitution, useValue: constitution },
+      ],
     });
   });
 
@@ -58,6 +80,8 @@ describe('RegistrationForm (NKB-301)', () => {
       await internals.uploadPhoto({
         files: [new File(['photo'], 'me.jpg', { type: 'image/jpeg' })],
       });
+      set('privacyConsent', true);
+      set('constitutionAccepted', true);
       await fixture.whenStable();
     };
     const text = () => page.textContent!.replace(/\s+/g, ' ');
@@ -152,8 +176,83 @@ describe('RegistrationForm (NKB-301)', () => {
       courseOrOccupation: 'Civil engineer',
       graduationYear: 2020,
       photoPath: 'photos/ama/1234.jpg',
+      privacyConsent: true,
+      constitutionVersionId: 'v2',
     });
     expect(registered).toHaveBeenCalledOnce();
+  });
+
+  describe('consent and the constitution (NKB-303)', () => {
+    it('cannot be sent without both ticks, saying so beside each (FR-2.7, FR-6.8)', async () => {
+      const { fillIn, set, send, text } = await render();
+      await fillIn();
+      set('privacyConsent', false);
+      set('constitutionAccepted', false);
+      await send();
+
+      expect(text()).toContain('Tick to agree to the privacy notice');
+      expect(text()).toContain('Read the constitution and tick to agree');
+      expect(profile.register).not.toHaveBeenCalled();
+    });
+
+    it('links the privacy notice in a new tab, so the form is kept', async () => {
+      const { page } = await render();
+      const link = page.querySelector<HTMLAnchorElement>('a[href="/privacy"]')!;
+
+      expect(link.target).toBe('_blank');
+      expect(page.textContent).toContain('mentor directory');
+    });
+
+    it('names the version to accept and shows its text in a dialog', async () => {
+      const { page, fixture, text } = await render();
+
+      expect(text()).toContain('I have read and agree to the constitution (version 2.0)');
+      page.querySelector<HTMLButtonElement>('.read-constitution')!.click();
+      await fixture.whenStable();
+
+      expect(document.body.textContent).toContain('The association is called Nkabom, version 2.0.');
+      expect(constitution.loadVersion).toHaveBeenCalledWith('v2');
+    });
+
+    it('shows a newer version to accept when one was published while filling in the form', async () => {
+      profile.register.mockRejectedValueOnce(
+        new ApiError(
+          409,
+          'A new version of the constitution has been published.',
+          'constitution-changed',
+        ),
+      );
+      const { fillIn, set, send, text } = await render();
+      await fillIn();
+      publishedVersion('v3', '3.0');
+      await send();
+
+      expect(text()).toContain('A new version of the constitution has been published.');
+      expect(text()).toContain('agree to the constitution (version 3.0)');
+      set('constitutionAccepted', true);
+      await send();
+      expect(profile.register).toHaveBeenLastCalledWith(
+        expect.objectContaining({ constitutionVersionId: 'v3' }),
+      );
+    });
+
+    it('cannot be sent before a constitution is published', async () => {
+      constitution.loadIndex.mockResolvedValue(null);
+      const { page, text } = await render();
+
+      expect(text()).toContain('Registration opens once the constitution has been published');
+      expect(page.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
+    });
+
+    it('offers to try again when the constitution cannot be loaded', async () => {
+      constitution.loadIndex.mockRejectedValueOnce(new Error('offline'));
+      const { page, fixture, text } = await render();
+
+      expect(text()).toContain('The constitution could not be loaded');
+      page.querySelector<HTMLButtonElement>('button.link')!.click();
+      await fixture.whenStable();
+      expect(text()).toContain('agree to the constitution (version 2.0)');
+    });
   });
 
   it('shows why the Worker refused the registration, and stays on the form', async () => {

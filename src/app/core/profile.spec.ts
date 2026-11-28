@@ -81,6 +81,8 @@ describe('MyProfile (NKB-301)', () => {
       courseOrOccupation: 'Nursing',
       graduationYear: 2027,
       photoPath: 'photos/ama/1.png',
+      privacyConsent: true as const,
+      constitutionVersionId: 'v1',
     };
     await TestBed.inject(MyProfile).register(details);
 

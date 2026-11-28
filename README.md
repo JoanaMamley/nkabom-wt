@@ -216,8 +216,9 @@ Every endpoint except `/health`, the signed photo links, the two email verificat
 | ---------------------------------- | --------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | `GET /health`                      | No                    |                                                       | `{ ok: true }`                                                                      |
 | `GET /v1/me`                       | Yes                   |                                                       | `{ uid, role, session }`, creating the `users` record on a first call               |
-| `POST /v1/registration`            | Yes                   | Every profile detail                                  | `201` `{ status: "pending" }` (see [Profiles](#profiles))                           |
+| `POST /v1/registration`            | Yes                   | Every profile detail, consent and constitution ID     | `201` `{ status: "pending" }` (see [Profiles](#profiles))                           |
 | `PATCH /v1/profile`                | Yes                   | Any of the profile details                            | `204`                                                                               |
+| `POST /v1/constitution`            | Yes, admin            | `{ version, effectiveDate, summary, text }`           | `201` with the version's summary (see [Constitution](#constitution))                |
 | `POST /v1/email/verification`      | Yes, not yet verified |                                                       | `{ sentTo }`, after emailing a verification link                                    |
 | `POST /v1/email/verify`            | No                    | `{ uid, expires, sig }` from the link                 | `{ verified: true }`                                                                |
 | `POST /v1/password/reset-link`     | No                    | `{ email }`                                           | `{ requested: true }`, whether or not an email went                                 |
@@ -653,13 +654,15 @@ Test a restore from staging into the emulator once a year and after any change t
 
 Types and collection names live in [worker/src/model.ts](worker/src/model.ts). Only the Worker writes these collections; [firestore.rules](firestore.rules) lets the app read what each person may see and denies every write from the app.
 
-| Collection        | Document ID | Holds                                                                                                               | Written by                                                                     |
-| ----------------- | ----------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `users/{uid}`     | Auth UID    | Role: `member`, `admin` or `primaryAdmin`; an admin's name, calendar email and `status` (`active` or `deactivated`) | The Worker, on the account's first call, and as admins are created and managed |
-| `members/{uid}`   | Auth UID    | Profile, and status: `pending`, `active`, `rejected` or `deactivated`                                               | The Worker: registration, profile edits and status changes                     |
-| `directory/{uid}` | Auth UID    | Limited profile of an active member: name, photo, course or occupation, graduation year                             | The Worker, in the same transaction as each `members` change                   |
-| `sessions/{uid}`  | Auth UID    | When each of the account's sign-ins last called the Worker ([Session expiry](#session-expiry))                      | The Worker, on each call, at most once a minute                                |
-| `auditLog/{id}`   | Auto ID     | Admin actions: actor, action, target, time                                                                          | The Worker, with the action it records; never edited or deleted                |
+| Collection                  | Document ID | Holds                                                                                                               | Written by                                                                     |
+| --------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `users/{uid}`               | Auth UID    | Role: `member`, `admin` or `primaryAdmin`; an admin's name, calendar email and `status` (`active` or `deactivated`) | The Worker, on the account's first call, and as admins are created and managed |
+| `members/{uid}`             | Auth UID    | Profile, and status: `pending`, `active`, `rejected` or `deactivated`                                               | The Worker: registration, profile edits and status changes                     |
+| `directory/{uid}`           | Auth UID    | Limited profile of an active member: name, photo, course or occupation, graduation year                             | The Worker, in the same transaction as each `members` change                   |
+| `sessions/{uid}`            | Auth UID    | When each of the account's sign-ins last called the Worker ([Session expiry](#session-expiry))                      | The Worker, on each call, at most once a minute                                |
+| `auditLog/{id}`             | Auto ID     | Admin actions: actor, action, target, time                                                                          | The Worker, with the action it records; never edited or deleted                |
+| `constitutionVersions/{id}` | Auto ID     | One published version of the constitution: number, effective date, summary, text                                    | The Worker, once, when an admin publishes it; never edited or deleted          |
+| `constitution/current`      | `current`   | The current version and every version newest first, without their text                                              | The Worker, in the same transaction as each new version                        |
 
 Using the user ID as the document ID means a user can have only one profile (FR-2.6). Anything the rules do not open is denied (FR-1.12). The rules tests in `tests/` start each case from an empty emulator database.
 
@@ -667,7 +670,7 @@ Using the user ID as the document ID means a user can have only one profile (FR-
 
 Members register and edit their details only through the Worker ([worker/src/members.ts](worker/src/members.ts)), which checks every field (FR-2.2), so the checks cannot be skipped by writing to Firestore directly:
 
-- **`POST /v1/registration`** takes `firstNames`, `surname`, `dateOfBirth` (`YYYY-MM-DD`), `stage` (`student` or `graduate`), `courseOrOccupation`, `graduationYear` and `photoPath`, all required. It creates `members/{uid}` as `pending` with server times for `createdAt` and `updatedAt`, and answers `409` if the member has already registered.
+- **`POST /v1/registration`** takes `firstNames`, `surname`, `dateOfBirth` (`YYYY-MM-DD`), `stage` (`student` or `graduate`), `courseOrOccupation`, `graduationYear` and `photoPath`, all required, with `privacyConsent: true` (FR-2.7) and `constitutionVersionId`, the ID of the constitution version the member read and accepted (FR-6.8, NKB-303). It creates `members/{uid}` as `pending` with server times for `createdAt` and `updatedAt`, recording `privacyConsentAt` and the accepted `constitutionVersionId`, `constitutionVersion` and `constitutionAcceptedAt`. It answers `400` without either tick, and `409` if the member has already registered, if no constitution has been published yet, or if `constitutionVersionId` is not the current version, with `code: "constitution-changed"`, on which the form shows the new version to accept.
 - **`PATCH /v1/profile`** takes any of the same fields and changes only those, setting `updatedAt` (FR-2.4, FR-2.5). An empty body `{}` changes nothing but `updatedAt`, for a member confirming their details are still right. Pending and active members can edit; a rejected or deactivated member gets `403`, and a caller with no profile `404`.
 
 Both refuse any other field, such as `status` or `createdAt`, with `400`. Text is trimmed and must be 1 to 100 characters; the date of birth must be a real date in the past, from 1900; the graduation year a whole number from 1990 to the current year + 8; and the photo one uploaded to the member's own folder. A refused request answers `400` with an `error` saying what to fix.
@@ -689,6 +692,12 @@ await runTransaction(env, async (tx) => {
 ```
 
 To show another field to members, add it to `DIRECTORY_FIELDS` in `model.ts` and check FR-5.2 and the privacy notice first. Date of birth and contact details must never be added.
+
+### Constitution
+
+Admins publish the constitution through `POST /v1/constitution` ([worker/src/constitution.ts](worker/src/constitution.ts), FR-6.4 to FR-6.6, NKB-702) with a `version` (1 to 40 characters, unique ignoring case), an `effectiveDate` (`YYYY-MM-DD`), a `summary` of changes (up to 1,000 characters) and the `text` (up to 300,000 characters, well under Firestore's 1 MiB document limit). The text marks each article with a line starting `# ` and each section with `## `, and needs at least one article. The new version becomes the current one at once, whatever its effective date, which is recorded and shown. One transaction creates `constitutionVersions/{id}`, rewrites `constitution/current` and adds a `constitution.publish` audit entry. There is no endpoint to change or delete a version, and the rules deny every client write, so earlier versions stay as published.
+
+Every logged-in account can read both collections, including a member still registering, who must read the constitution to accept it. The app reads `constitution/current` for the current version and the archive list, and a version's document only when its text is needed. The constitution page (`/constitution`, NKB-701) shows the current version with a table of contents, a search and a "Download PDF" button that opens the browser's print dialog, where every phone and computer can save it as a PDF; the print styles in `src/styles.scss` leave out everything but the text. Admins publish and read earlier versions at `/admin/constitution`.
 
 ### Audit log
 

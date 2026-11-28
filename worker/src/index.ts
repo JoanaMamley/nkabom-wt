@@ -6,6 +6,7 @@ import {
   reactivateAdmin,
   setAdminRole,
 } from './admins';
+import { publishConstitution } from './constitution';
 import { preflight, withCors } from './cors';
 import { deleteDevAccount, listDevAccounts } from './dev-accounts';
 import type { Env } from './env';
@@ -108,6 +109,10 @@ async function route(request: Request, env: Env): Promise<Response> {
     case '/v1/registration':
       allow(request, 'POST');
       return register(request, env, await requireAccount(request, env));
+    case '/v1/constitution':
+      // FR-6.4: an admin publishes a new version (constitution.ts).
+      allow(request, 'POST');
+      return publishConstitution(request, env, await requireAccount(request, env));
     case '/v1/profile':
       allow(request, 'PATCH');
       return editProfile(request, env, await requireAccount(request, env));

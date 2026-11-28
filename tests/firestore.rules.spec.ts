@@ -22,6 +22,8 @@ import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 
 import {
   AUDIT_LOG,
+  CONSTITUTION,
+  CONSTITUTION_VERSIONS,
   DIRECTORY,
   EMAIL_VERIFICATIONS,
   JOB_STATUS,
@@ -362,6 +364,45 @@ describe('role-based access', () => {
   });
 });
 
+describe('constitution (NKB-702)', () => {
+  const version = {
+    version: '1.0',
+    effectiveDate: '2026-12-01',
+    summary: 'First version.',
+    publishedBy: 'Efua Asante',
+    text: '# Article 1\nThe name.',
+  };
+
+  beforeEach(async () => {
+    await seed(`${CONSTITUTION_VERSIONS}/v1`, { ...version, publishedAt: Timestamp.now() });
+    await seed(`${CONSTITUTION}/current`, { current: { id: 'v1' }, versions: [{ id: 'v1' }] });
+  });
+
+  it('lets every logged-in account read it, even a member with no profile yet (FR-6.8)', async () => {
+    for (const db of [as('ama'), as('kofi', { role: 'admin' })]) {
+      await assertSucceeds(getDoc(doc(db, CONSTITUTION, 'current')));
+      await assertSucceeds(getDoc(doc(db, CONSTITUTION_VERSIONS, 'v1')));
+      await assertSucceeds(getDocs(collection(db, CONSTITUTION_VERSIONS)));
+    }
+  });
+
+  it('cannot be published, edited or deleted from the app, even by a Primary Admin (FR-6.5)', async () => {
+    for (const db of [as('ama'), as('efua', { role: 'primaryAdmin' })]) {
+      await assertFails(setDoc(doc(db, CONSTITUTION_VERSIONS, 'v2'), version));
+      await assertFails(updateDoc(doc(db, CONSTITUTION_VERSIONS, 'v1'), { text: 'Changed.' }));
+      await assertFails(deleteDoc(doc(db, CONSTITUTION_VERSIONS, 'v1')));
+      await assertFails(setDoc(doc(db, CONSTITUTION, 'current'), { current: { id: 'v2' } }));
+      await assertFails(deleteDoc(doc(db, CONSTITUTION, 'current')));
+    }
+  });
+
+  it('is hidden from an unverified address', async () => {
+    const db = as('ama', { email_verified: false });
+    await assertFails(getDoc(doc(db, CONSTITUTION, 'current')));
+    await assertFails(getDoc(doc(db, CONSTITUTION_VERSIONS, 'v1')));
+  });
+});
+
 describe('auditLog', () => {
   const entry = {
     actor: { uid: 'efua', name: 'Efua Asante', email: 'efua@example.com' },
@@ -469,6 +510,8 @@ describe('logged out (FR-1.12, NKB-206)', () => {
     EMAIL_VERIFICATIONS,
     PASSWORD_RESETS,
     SESSIONS,
+    CONSTITUTION,
+    CONSTITUTION_VERSIONS,
     'anything',
   ];
 

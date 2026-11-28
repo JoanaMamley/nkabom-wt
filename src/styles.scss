@@ -286,3 +286,32 @@ app-auth-layout {
     text-align: center;
   }
 }
+
+// FR-6.3: the constitution's "Download PDF" prints the page, which every phone and computer can
+// save as a PDF. Only the page's text prints: not the header, sidebar, footer or anything marked
+// no-print, such as the search. The screen layout keeps the page in a scrolling area (app.scss),
+// which would print only what is on screen, so it opens out here.
+@media print {
+  .app-header,
+  .side-nav,
+  .backdrop,
+  .app-footer,
+  .update,
+  .no-print {
+    display: none !important;
+  }
+
+  app-root,
+  .shell,
+  .content,
+  main {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  body {
+    background: #ffffff;
+    color: #000000;
+  }
+}

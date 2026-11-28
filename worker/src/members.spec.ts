@@ -37,12 +37,27 @@ const entry = {
 
 const created = new Date('2026-01-01T00:00:00Z');
 
+// The current constitution (NKB-702), and the ticks the registration form sends (NKB-303).
+const constitution = {
+  id: 'v2',
+  version: '2.0',
+  effectiveDate: '2026-11-01',
+  summary: 'Adds the mentorship article.',
+  publishedAt: created,
+  publishedBy: 'Efua Asante',
+};
+const ticks = { privacyConsent: true, constitutionVersionId: 'v2' };
+
 let firestore: FakeFirestore;
 
 beforeEach(async () => {
   ({ firestore } = mockEmulators());
   // ama's account and uploaded photos.
   firestore.docs.set('users/ama', { role: 'member', email: 'ama@example.com' });
+  firestore.docs.set('constitution/current', {
+    current: constitution,
+    versions: [constitution, { ...constitution, id: 'v1', version: '1.0' }],
+  });
   for (const ext of ['jpg', 'png', 'webp']) {
     await PHOTOS.put(photoOf('ama', ext), 'photo');
   }
@@ -65,8 +80,9 @@ function send(method: string, path: string, body: unknown, uid: string | null = 
   return worker.fetch(request, env);
 }
 
-const register = (body: unknown, uid?: string | null) =>
-  send('POST', '/v1/registration', body, uid);
+/** Sends the details with both ticks, unless the body gives its own. */
+const register = (body: Record<string, unknown>, uid?: string | null) =>
+  send('POST', '/v1/registration', { ...ticks, ...body }, uid);
 const edit = (body: unknown, uid?: string | null) => send('PATCH', '/v1/profile', body, uid);
 
 function seedProfile(overrides: Record<string, unknown> = {}) {
@@ -95,6 +111,10 @@ describe('POST /v1/registration', () => {
     expect(firestore.docs.get('members/ama')).toEqual({
       ...details,
       status: 'pending',
+      privacyConsentAt: firestore.now,
+      constitutionVersionId: 'v2',
+      constitutionVersion: '2.0',
+      constitutionAcceptedAt: firestore.now,
       createdAt: firestore.now,
       updatedAt: firestore.now,
     });
@@ -218,6 +238,56 @@ describe('POST /v1/registration', () => {
     expect(response.status).toBe(400);
     expect(((await response.json()) as { error: string }).error).toContain(message);
     expect(firestore.docs.has('members/ama')).toBe(false);
+  });
+
+  describe('consent and the constitution (FR-2.7, FR-6.8, NKB-303)', () => {
+    it('cannot register without ticking consent to the privacy notice', async () => {
+      for (const privacyConsent of [undefined, false, 'yes']) {
+        expect(await errorOf(await register({ ...details, privacyConsent }))).toEqual({
+          status: 400,
+          error: 'Agree to the privacy notice to register',
+        });
+      }
+      expect(firestore.docs.has('members/ama')).toBe(false);
+    });
+
+    it('cannot register without accepting the constitution', async () => {
+      for (const constitutionVersionId of [undefined, '', 2]) {
+        expect(await errorOf(await register({ ...details, constitutionVersionId }))).toEqual({
+          status: 400,
+          error: 'Read and agree to the constitution to register',
+        });
+      }
+      expect(firestore.docs.has('members/ama')).toBe(false);
+    });
+
+    it('refuses an earlier version, so a member who started before an update reads the new one', async () => {
+      const response = await register({ ...details, constitutionVersionId: 'v1' });
+
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({
+        error: 'A new version of the constitution has been published. Read it and tick again.',
+        code: 'constitution-changed',
+      });
+      expect(firestore.docs.has('members/ama')).toBe(false);
+    });
+
+    it('cannot open before the constitution is published', async () => {
+      firestore.docs.delete('constitution/current');
+
+      expect(await errorOf(await register(details))).toEqual({
+        status: 409,
+        error: 'Registration opens once the constitution has been published',
+      });
+      expect(firestore.docs.has('members/ama')).toBe(false);
+    });
+
+    it('cannot change the accepted version or consent through a profile edit', async () => {
+      seedProfile();
+
+      expect((await edit({ constitutionVersionId: 'v1' })).status).toBe(400);
+      expect((await edit({ privacyConsentAt: null })).status).toBe(400);
+    });
   });
 
   it('accepts 29 February in a leap year', async () => {
