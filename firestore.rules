@@ -72,6 +72,17 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/directory/$(request.auth.uid)));
     }
 
+    // constitution/current and constitutionVersions/{versionId}: the constitution (FR-6.1 to
+    // FR-6.5), for every logged-in account, including a member still registering, who must read
+    // it before accepting it (FR-6.8). Only the Worker publishes (worker/src/constitution.ts),
+    // each version once, so no one can edit or delete one from the app.
+    match /constitution/{id} {
+      allow read: if isVerified();
+    }
+    match /constitutionVersions/{versionId} {
+      allow read: if isVerified();
+    }
+
     // auditLog/{entryId}: admin actions (FR-8.3). Only the Worker adds entries, and no one
     // can edit or delete them from the app. Admins get read access for the viewer in NKB-406.
     match /auditLog/{entryId} {

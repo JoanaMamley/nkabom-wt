@@ -1,4 +1,13 @@
-import { Component, computed, DestroyRef, inject, output, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  output,
+  PendingTasks,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
   type AbstractControl,
@@ -7,17 +16,24 @@ import {
   type ValidationErrors,
   Validators,
 } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { ButtonDirective, ButtonLabel } from 'primeng/button';
+import { Checkbox } from 'primeng/checkbox';
 import { DatePicker } from 'primeng/datepicker';
+import { Dialog } from 'primeng/dialog';
 import { FileUpload, type FileUploadHandlerEvent } from 'primeng/fileupload';
 import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { SelectButton } from 'primeng/selectbutton';
 
 import { ApiError } from '../core/api';
-import { SOMETHING_WENT_WRONG } from '../core/messages';
+import { Constitution, type ConstitutionVersion } from '../core/constitution';
+import { ConstitutionReader } from '../constitution/constitution-reader';
+import { isoDate } from '../core/dates';
+import { SOMETHING_WENT_WRONG, UNREACHABLE } from '../core/messages';
 import { UnreadablePhotoError } from '../core/photo-resize';
 import {
+  CONSTITUTION_CHANGED,
   EARLIEST_BIRTH_DATE,
   MAX_CHOSEN_PHOTO_BYTES,
   MAX_TEXT_LENGTH,
@@ -30,7 +46,22 @@ import {
 
 /** The fields that can show an error. */
 type Field =
-  'firstNames' | 'surname' | 'dateOfBirth' | 'stage' | 'courseOrOccupation' | 'graduationYear';
+  | 'firstNames'
+  | 'surname'
+  | 'dateOfBirth'
+  | 'stage'
+  | 'courseOrOccupation'
+  | 'graduationYear'
+  | 'privacyConsent'
+  | 'constitutionAccepted';
+
+/**
+ * - loading: until the current constitution is known.
+ * - ready: there is one to accept.
+ * - none: none has been published, so registration cannot open yet (FR-6.8).
+ * - error: it could not be loaded.
+ */
+type ConstitutionState = 'loading' | 'ready' | 'none' | 'error';
 
 const STAGE_OPTIONS: { label: string; value: Stage }[] = [
   { label: 'Student', value: 'student' },
@@ -44,18 +75,26 @@ const STAGE_OPTIONS: { label: string; value: Stage }[] = [
  * again (worker/src/members.ts). The photo uploads as soon as it is chosen, so the form sends only
  * where it was stored. Sending it makes the member pending (FR-2.9).
  *
- * The photo is resized in the browser before it uploads (NKB-302, core/photo-resize.ts). Still to
- * come: the consent and constitution ticks (NKB-303).
+ * The photo is resized in the browser before it uploads (NKB-302, core/photo-resize.ts).
+ *
+ * Two ticks end the form (NKB-303): consent to the privacy notice (FR-2.7), linked in a new tab
+ * so the form is kept, and acceptance of the current constitution (FR-6.8), which opens in a
+ * dialog to read. The form sends the ID of the version on show; the Worker refuses it if a newer
+ * one has been published since, and the form then shows the new one to accept.
  */
 @Component({
   selector: 'app-registration-form',
   imports: [
     ButtonDirective,
     ButtonLabel,
+    Checkbox,
+    ConstitutionReader,
     DatePicker,
+    Dialog,
     FileUpload,
     InputText,
     ReactiveFormsModule,
+    RouterLink,
     Select,
     SelectButton,
   ],
@@ -64,7 +103,9 @@ const STAGE_OPTIONS: { label: string; value: Stage }[] = [
 })
 export class RegistrationForm {
   private readonly profile = inject(MyProfile);
+  private readonly constitution = inject(Constitution);
   private readonly fb = inject(NonNullableFormBuilder);
+  private readonly pendingTasks = inject(PendingTasks);
 
   /** Emitted once the Worker has accepted the registration. */
   readonly registered = output<void>();
@@ -91,6 +132,8 @@ export class RegistrationForm {
       [Validators.required, Validators.maxLength(MAX_TEXT_LENGTH), notBlank],
     ],
     graduationYear: this.fb.control<number | null>(null, graduationYear),
+    privacyConsent: [false, Validators.requiredTrue],
+    constitutionAccepted: [false, Validators.requiredTrue],
   });
 
   private readonly stage = toSignal(this.form.controls.stage.valueChanges, {
@@ -116,8 +159,29 @@ export class RegistrationForm {
   protected readonly photoError = signal<string | null>(null);
   private readonly photoPicker = viewChild(FileUpload);
 
+  /** The constitution to accept: the current version with its text, loaded with the form. */
+  protected readonly constitutionState = signal<ConstitutionState>('loading');
+  protected readonly constitutionVersion = signal<ConstitutionVersion | null>(null);
+  protected readonly constitutionOpen = signal(false);
+  protected readonly unreachable = UNREACHABLE;
+
   constructor() {
     inject(DestroyRef).onDestroy(() => this.revokePreview());
+    // Tracked, so the app is not stable (as tests wait for) until it has loaded.
+    void this.pendingTasks.run(() => this.loadConstitution());
+  }
+
+  /** Loads the current constitution, text and all, so the dialog opens at once. */
+  protected async loadConstitution(): Promise<void> {
+    this.constitutionState.set('loading');
+    try {
+      const index = await this.constitution.loadIndex();
+      const version = index && (await this.constitution.loadVersion(index.current.id));
+      this.constitutionVersion.set(version);
+      this.constitutionState.set(version ? 'ready' : 'none');
+    } catch {
+      this.constitutionState.set('error');
+    }
   }
 
   protected async uploadPhoto(event: FileUploadHandlerEvent): Promise<void> {
@@ -147,7 +211,14 @@ export class RegistrationForm {
 
   protected async submit(): Promise<void> {
     this.submitted.set(true);
-    if (this.form.invalid || !this.photoPath() || this.photoUploading() || this.busy()) {
+    const constitution = this.constitutionVersion();
+    if (
+      this.form.invalid ||
+      !this.photoPath() ||
+      this.photoUploading() ||
+      this.busy() ||
+      !constitution
+    ) {
       return;
     }
     this.busy.set(true);
@@ -163,10 +234,18 @@ export class RegistrationForm {
         courseOrOccupation: value.courseOrOccupation.trim(),
         graduationYear: value.graduationYear!,
         photoPath: this.photoPath()!,
+        privacyConsent: true,
+        constitutionVersionId: constitution.id,
       });
       this.registered.emit();
     } catch (error) {
       this.error.set(error instanceof ApiError ? error.message : SOMETHING_WENT_WRONG);
+      // A newer version was published while the member filled in the form: show that one, to
+      // read and tick again.
+      if (error instanceof ApiError && error.code === CONSTITUTION_CHANGED) {
+        this.form.controls.constitutionAccepted.setValue(false);
+        await this.loadConstitution();
+      }
     }
     this.busy.set(false);
   }
@@ -220,15 +299,6 @@ function graduationYear(control: AbstractControl<number | null>): ValidationErro
 function graduationYears(): number[] {
   const last = new Date().getFullYear() + MAX_YEARS_TO_GRADUATION;
   return Array.from({ length: last - MIN_GRADUATION_YEAR + 1 }, (_, i) => last - i);
-}
-
-/**
- * A date as YYYY-MM-DD from its day on this device. Not toISOString, which gives the UTC day and
- * would move a birthday back a day east of Greenwich.
- */
-export function isoDate(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 /** Midnight on a YYYY-MM-DD day on this device. */

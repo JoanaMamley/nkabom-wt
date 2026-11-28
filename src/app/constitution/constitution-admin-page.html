@@ -1,0 +1,196 @@
+<section class="page constitution-admin">
+  <h1>Constitution versions</h1>
+  @switch (state()) {
+    @case ('loading') {
+      <p>Loading…</p>
+    }
+    @case ('error') {
+      <p class="form-error" role="alert">{{ unreachable }}</p>
+      <div class="actions">
+        <button type="button" (click)="load()">Try again</button>
+      </div>
+    }
+    @case ('ready') {
+      @if (index(); as current) {
+        <p>
+          The current constitution is version <strong>{{ current.current.version }}</strong
+          >. <a routerLink="/constitution">Read it as members see it</a>.
+        </p>
+      } @else {
+        <p>
+          No constitution has been published yet. Members cannot register until one is, as they must
+          accept it.
+        </p>
+      }
+
+      <h2>Publish a new version</h2>
+      <form [formGroup]="form" (ngSubmit)="publish()" novalidate>
+        <div class="row">
+          <div class="admin-field">
+            <label for="constitution-version">Version number</label>
+            <input
+              pInputText
+              id="constitution-version"
+              formControlName="version"
+              placeholder="For example 2.0"
+              [attr.maxlength]="maxVersionLength"
+              [invalid]="invalid('version')"
+              [attr.aria-invalid]="invalid('version')"
+              [attr.aria-describedby]="invalid('version') ? 'version-error' : null"
+            />
+            @if (invalid('version')) {
+              <p id="version-error" class="field-error">Enter the version number.</p>
+            }
+          </div>
+
+          <div class="admin-field">
+            <label for="effective-date">Effective date</label>
+            <p-datepicker
+              inputId="effective-date"
+              formControlName="effectiveDate"
+              dateFormat="dd/mm/yy"
+              placeholder="DD/MM/YYYY"
+              [showIcon]="true"
+              iconDisplay="input"
+              [invalid]="invalid('effectiveDate')"
+              appendTo="body"
+              [fluid]="true"
+            />
+            @if (invalid('effectiveDate')) {
+              <p class="field-error">Enter the date this version takes effect, as DD/MM/YYYY.</p>
+            }
+          </div>
+        </div>
+
+        <div class="admin-field">
+          <label for="change-summary">Summary of changes</label>
+          <textarea
+            pTextarea
+            id="change-summary"
+            formControlName="summary"
+            rows="3"
+            [autoResize]="true"
+            [attr.maxlength]="maxSummaryLength"
+            [invalid]="invalid('summary')"
+            [attr.aria-invalid]="invalid('summary')"
+            aria-describedby="summary-hint"
+          ></textarea>
+          <p id="summary-hint" class="hint" [class.field-error]="invalid('summary')">
+            @if (invalid('summary')) {
+              Say briefly what changed, in up to {{ maxSummaryLength }} characters.
+            } @else {
+              A few lines on what changed. Members will be told this when they are notified.
+            }
+          </p>
+        </div>
+
+        <div class="admin-field">
+          <label for="constitution-text">Text of the constitution</label>
+          <p id="text-hint" class="hint">
+            Paste the text, or load it from a .txt or .md file. Start each article on a line
+            beginning <code># </code> and each section on a line beginning <code>## </code>, such as
+            <code># Article 1: Name</code> and <code>## Section 1.1</code>. Leave a blank line
+            between paragraphs.
+          </p>
+          <textarea
+            pTextarea
+            id="constitution-text"
+            class="constitution-text"
+            formControlName="text"
+            rows="16"
+            [attr.maxlength]="maxTextLength"
+            [invalid]="invalid('text')"
+            [attr.aria-invalid]="invalid('text')"
+            [attr.aria-describedby]="'text-hint' + (invalid('text') ? ' text-error' : '')"
+          ></textarea>
+          @if (invalid('text')) {
+            <p id="text-error" class="field-error">
+              @if (form.controls.text.hasError('noArticle')) {
+                Start each article on a line beginning “# ”.
+              } @else if (form.controls.text.hasError('maxlength')) {
+                The text is too long: it can have up to {{ maxTextLength }} characters.
+              } @else {
+                Paste the text of the constitution.
+              }
+            </p>
+          }
+          <div class="file">
+            <p-fileupload
+              mode="basic"
+              [auto]="true"
+              [customUpload]="true"
+              (uploadHandler)="loadFile($event)"
+              [accept]="textFiles"
+              [maxFileSize]="maxFileBytes"
+              invalidFileTypeMessageSummary="{0}:"
+              invalidFileTypeMessageDetail="load a .txt or .md file."
+              invalidFileSizeMessageSummary="{0}:"
+              invalidFileSizeMessageDetail="the file is too big."
+              chooseLabel="Load from a file"
+              chooseIcon="pi-file"
+            />
+            @if (fileError(); as message) {
+              <p class="field-error" role="alert">{{ message }}</p>
+            }
+          </div>
+        </div>
+
+        @if (outline().articles.length > 0) {
+          <p-panel
+            [toggleable]="true"
+            [collapsed]="true"
+            [header]="
+              'Preview: ' +
+              outline().articles.length +
+              (outline().articles.length === 1 ? ' article, ' : ' articles, ') +
+              sectionCount() +
+              (sectionCount() === 1 ? ' section' : ' sections')
+            "
+            class="preview"
+          >
+            <app-constitution-reader [text]="text()" [printable]="false" />
+          </p-panel>
+        }
+
+        <!-- Always in the page, so screen readers announce what changes in them. -->
+        <p class="status" role="status">{{ done() }}</p>
+        <p class="form-error" role="alert">{{ error() }}</p>
+
+        <div class="actions">
+          <button pButton type="submit" [disabled]="busy()" [fluid]="true">
+            <span pButtonLabel>{{ busy() ? 'Publishing…' : 'Publish this version' }}</span>
+          </button>
+        </div>
+      </form>
+
+      <h2>All versions</h2>
+      @if (index(); as current) {
+        <ul class="versions">
+          @for (version of current.versions; track version.id) {
+            <li>
+              <h3>
+                Version {{ version.version }}
+                @if (version.id === current.current.id) {
+                  <span class="badge">Current</span>
+                }
+              </h3>
+              <p class="muted">
+                In effect from {{ version.effectiveDate | date: 'd MMMM y' }}. Published
+                {{ version.publishedAt | date: 'd MMMM y, HH:mm' }}
+                @if (version.publishedBy) {
+                  by {{ version.publishedBy }}
+                }
+              </p>
+              <p class="summary">{{ version.summary }}</p>
+              <a [routerLink]="['/admin/constitution/versions', version.id]">
+                Read version {{ version.version }}
+              </a>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p>None yet.</p>
+      }
+    }
+  }
+</section>

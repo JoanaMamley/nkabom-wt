@@ -44,3 +44,24 @@
   color: var(--color-text-muted);
   font-size: 2rem;
 }
+
+// A tick box with its sentence beside it, lined up with the first line.
+.tick {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+
+  p-checkbox {
+    flex-shrink: 0;
+    margin-top: 0.1875rem;
+  }
+
+  label {
+    font-weight: 400;
+  }
+}
+
+.read-constitution {
+  align-self: flex-start;
+  margin-bottom: 0.5rem;
+}

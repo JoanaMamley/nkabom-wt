@@ -34,7 +34,7 @@ const ID_CHARACTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz01234
 
 // 20 random characters, like the IDs Firestore's SDKs make for add(). 62 is not a factor of 256,
 // so a few characters are slightly more likely; that does not matter for uniqueness.
-function autoId(): string {
+export function autoId(): string {
   return Array.from(
     crypto.getRandomValues(new Uint8Array(20)),
     (byte) => ID_CHARACTERS[byte % ID_CHARACTERS.length],

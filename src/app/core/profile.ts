@@ -52,6 +52,18 @@ export interface MemberDetails {
   photoPath: string;
 }
 
+/**
+ * What POST /v1/registration takes: the details with the consent to the privacy notice (FR-2.7)
+ * and the constitution version the member accepted (FR-6.8, NKB-303).
+ */
+export interface Registration extends MemberDetails {
+  privacyConsent: true;
+  constitutionVersionId: string;
+}
+
+/** The code the Worker refuses a registration with when a newer constitution has been published. */
+export const CONSTITUTION_CHANGED = 'constitution-changed';
+
 /** The member's own profile as Firestore holds it (MemberProfile in worker/src/model.ts). */
 export interface MemberRecord extends MemberDetails {
   status: 'pending' | 'active' | 'rejected' | 'deactivated';
@@ -84,8 +96,8 @@ export class MyProfile {
   }
 
   /** Sends the registration form, which makes the member pending (FR-2.9). */
-  async register(details: MemberDetails): Promise<void> {
-    await this.api.post('/v1/registration', details);
+  async register(registration: Registration): Promise<void> {
+    await this.api.post('/v1/registration', registration);
   }
 
   /**

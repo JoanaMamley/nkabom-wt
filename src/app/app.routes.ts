@@ -7,7 +7,7 @@ import { ComingSoonPage } from './coming-soon/coming-soon-page';
 import { Access, defaultDeny, requireRole } from './core/guards';
 import { HomePage } from './home/home-page';
 import { LoginPage } from './login/login-page';
-import { MEMBER_ROLES, NAV_GROUPS, PRIMARY_ADMIN_ROLES } from './pages';
+import { ADMIN_ROLES, MEMBER_ROLES, NAV_GROUPS, PRIMARY_ADMIN_ROLES } from './pages';
 import { ForgotPasswordPage } from './password-reset/forgot-password-page';
 import { ResetPasswordPage } from './password-reset/reset-password-page';
 import { CheckEmailPage } from './sign-up/check-email-page';
@@ -104,6 +104,32 @@ export const routes: Routes = [
       // anyone else.
       { path: 'admins', component: AdminsPage, title: 'Admins · Nkabom' },
       { path: 'admins/new', component: AddAdminPage, title: 'Add an admin · Nkabom' },
+      // The constitution (FR-6.1 to FR-6.3, NKB-701), for every logged-in account. Loaded when
+      // opened, like the privacy notice, so it never adds to the first download.
+      {
+        path: 'constitution',
+        loadComponent: () =>
+          import('./constitution/constitution-page').then((m) => m.ConstitutionPage),
+        title: 'Constitution · Nkabom',
+      },
+      // Admins publish new versions and read the earlier ones (FR-6.4, FR-6.5, NKB-702). The
+      // Worker refuses anyone else's publishing.
+      {
+        path: 'admin/constitution',
+        loadComponent: () =>
+          import('./constitution/constitution-admin-page').then((m) => m.ConstitutionAdminPage),
+        title: 'Constitution versions · Nkabom',
+        canActivate: [requireRole],
+        data: { roles: ADMIN_ROLES },
+      },
+      {
+        path: 'admin/constitution/versions/:id',
+        loadComponent: () =>
+          import('./constitution/constitution-page').then((m) => m.ConstitutionPage),
+        title: 'Constitution version · Nkabom',
+        canActivate: [requireRole],
+        data: { roles: ADMIN_ROLES },
+      },
       // The pages still to be built, each saying so.
       ...plannedPages,
       // For development and testing only (NKB-214): never in production builds.

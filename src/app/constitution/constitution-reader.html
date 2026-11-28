@@ -1,0 +1,110 @@
+<div class="tools no-print">
+  <p-iconfield class="search">
+    <p-inputicon styleClass="pi pi-search" />
+    <input
+      pInputText
+      type="search"
+      [value]="search()"
+      (input)="setSearch($event)"
+      placeholder="Search the constitution"
+      aria-label="Search the constitution"
+      [fluid]="true"
+    />
+  </p-iconfield>
+  @if (printable()) {
+    <button pButton type="button" [outlined]="true" (click)="download()">
+      <span pButtonIcon class="pi pi-download"></span>
+      <span pButtonLabel>Download PDF</span>
+    </button>
+  }
+</div>
+
+<!-- Always in the page, so screen readers announce what the search found. -->
+<p class="search-status no-print" role="status">
+  @if (term()) {
+    @if (view().matches === 0) {
+      Nothing matches “{{ term() }}”.
+    } @else {
+      {{ view().matches }} {{ view().matches === 1 ? 'match' : 'matches' }} for “{{ term() }}”.
+    }
+    <button type="button" class="link" (click)="clearSearch()">Clear the search</button>
+  }
+</p>
+
+<div class="reader">
+  @if (parsed().articles.length > 0) {
+    <p-panel
+      header="Contents"
+      [toggleable]="true"
+      [collapsed]="contentsCollapsed"
+      class="contents no-print"
+    >
+      <nav aria-label="Contents of the constitution">
+        <ol class="toc">
+          @for (article of parsed().articles; track article.id) {
+            <li>
+              <a [href]="'#' + article.id" (click)="jump($event, article.id)">{{
+                article.title
+              }}</a>
+              @if (article.sections.length > 0) {
+                <ol>
+                  @for (section of article.sections; track section.id) {
+                    <li>
+                      <a [href]="'#' + section.id" (click)="jump($event, section.id)">{{
+                        section.title
+                      }}</a>
+                    </li>
+                  }
+                </ol>
+              }
+            </li>
+          }
+        </ol>
+      </nav>
+    </p-panel>
+  }
+
+  <div class="text">
+    @for (paragraph of view().preamble; track $index) {
+      <p>
+        <ng-container *ngTemplateOutlet="marked; context: { $implicit: paragraph }" />
+      </p>
+    }
+    @for (article of view().articles; track article.id) {
+      <section class="article" [attr.aria-labelledby]="article.id">
+        <h2 [id]="article.id">
+          <ng-container *ngTemplateOutlet="marked; context: { $implicit: article.title }" />
+        </h2>
+        @for (paragraph of article.paragraphs; track $index) {
+          <p>
+            <ng-container *ngTemplateOutlet="marked; context: { $implicit: paragraph }" />
+          </p>
+        }
+        @for (section of article.sections; track section.id) {
+          <section class="section" [attr.aria-labelledby]="section.id">
+            <h3 [id]="section.id">
+              <ng-container *ngTemplateOutlet="marked; context: { $implicit: section.title }" />
+            </h3>
+            @for (paragraph of section.paragraphs; track $index) {
+              <p>
+                <ng-container *ngTemplateOutlet="marked; context: { $implicit: paragraph }" />
+              </p>
+            }
+          </section>
+        }
+      </section>
+    }
+  </div>
+</div>
+
+<!-- Text with each search match marked. The plain parts are in spans too, so no space creeps in
+     beside a mark, as before a full stop. -->
+<ng-template #marked let-parts>
+  @for (part of parts; track $index) {
+    @if (part.match) {
+      <mark>{{ part.text }}</mark>
+    } @else {
+      <span>{{ part.text }}</span>
+    }
+  }
+</ng-template>

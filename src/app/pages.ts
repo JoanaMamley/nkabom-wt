@@ -81,16 +81,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
           stories: ['NKB-603', 'NKB-604', 'NKB-605', 'NKB-606', 'NKB-607'],
         },
       },
-      {
-        label: 'Constitution',
-        link: '/constitution',
-        icon: 'pi-book',
-        planned: {
-          summary:
-            "The association's constitution, by article and section, with a copy to download.",
-          stories: ['NKB-701', 'NKB-703'],
-        },
-      },
+      { label: 'Constitution', link: '/constitution', icon: 'pi-book' },
       {
         label: 'Opportunities',
         link: '/opportunities',
@@ -169,15 +160,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
           stories: ['NKB-609'],
         },
       },
-      {
-        label: 'Constitution versions',
-        link: '/admin/constitution',
-        icon: 'pi-file-edit',
-        planned: {
-          summary: 'Publish a new version of the constitution, and read the earlier ones.',
-          stories: ['NKB-702', 'NKB-704'],
-        },
-      },
+      { label: 'Constitution versions', link: '/admin/constitution', icon: 'pi-file-edit' },
       {
         label: 'Audit log',
         link: '/admin/audit-log',

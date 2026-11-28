@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 
 import { Accounts } from '../core/accounts';
 import { Api } from '../core/api';
+import { Constitution } from '../core/constitution';
 import { MyProfile } from '../core/profile';
 import { Session } from '../core/session';
 import { HomePage } from './home-page';
@@ -21,6 +22,7 @@ describe('HomePage', () => {
         provideRouter([]),
         { provide: Api, useValue: api },
         { provide: MyProfile, useValue: profile },
+        { provide: Constitution, useValue: { loadIndex: async () => null } },
         {
           provide: Accounts,
           useValue: { currentUser: async () => ({ email: 'efua@example.com' }) },

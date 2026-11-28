@@ -10,6 +10,10 @@ export const JOB_STATUS = 'jobStatus';
 export const EMAIL_VERIFICATIONS = 'emailVerifications';
 export const PASSWORD_RESETS = 'passwordResets';
 export const SESSIONS = 'sessions';
+export const CONSTITUTION = 'constitution';
+export const CONSTITUTION_VERSIONS = 'constitutionVersions';
+/** constitution/current: the current version and the list of every version (ConstitutionIndex). */
+export const CONSTITUTION_INDEX = `${CONSTITUTION}/current`;
 
 // FR-1.5: a Primary Admin is an admin who can also manage admin accounts.
 export const ROLES = ['member', 'admin', 'primaryAdmin'] as const;
@@ -95,6 +99,20 @@ export interface MemberProfile {
   /** Key in the private PHOTOS KV namespace, photos/{uid}/{uuid}.{ext} (NKB-115). Never a URL. */
   photoPath: string;
   status: MemberStatus;
+  /**
+   * When the member ticked their consent to the privacy notice at registration (FR-2.7). Every
+   * registration has it; a member brought in by the import (NKB-405) has not consented yet.
+   */
+  privacyConsentAt?: Date;
+  /**
+   * The constitution version the member accepted (FR-6.8): its document ID in
+   * constitutionVersions, its version number as published, and when. Missing for an imported
+   * member who has not accepted one yet. NKB-703 changes these when a member accepts a later
+   * version.
+   */
+  constitutionVersionId?: string;
+  constitutionVersion?: string;
+  constitutionAcceptedAt?: Date;
   /** Registration date (FR-3.2). */
   createdAt: Date;
   /** Last updated (FR-2.5). */
@@ -158,6 +176,47 @@ export interface AuditEntry {
   target: AuditTarget | null;
   details: AuditDetails | null;
   at: Date;
+}
+
+// FR-6.4, FR-6.5: the limits on a published constitution version. The text stays well under
+// Firestore's 1 MiB document limit, even in characters that take 3 bytes each.
+export const MAX_CONSTITUTION_VERSION_LENGTH = 40;
+export const MAX_CONSTITUTION_SUMMARY_LENGTH = 1000;
+export const MAX_CONSTITUTION_TEXT_LENGTH = 300_000;
+
+/** What constitution/current lists of each version: everything but the text. */
+export interface ConstitutionVersionSummary {
+  /** The document ID in constitutionVersions. */
+  id: string;
+  /** As the admin typed it, such as 1.0 or 2026 amendment. Unique, ignoring case. */
+  version: string;
+  /** YYYY-MM-DD, recorded and shown; the current version is the latest published (NKB-702). */
+  effectiveDate: string;
+  /** The short summary of changes (FR-6.5). */
+  summary: string;
+  publishedAt: Date;
+  /** The publishing admin's name or email, copied in as the audit log does. */
+  publishedBy: string | null;
+}
+
+/**
+ * constitutionVersions/{autoId}: one published version of the constitution (FR-6.4, FR-6.5), its
+ * text marked up with "# " for each article and "## " for each section. Only the Worker writes
+ * them, each once with create(), and nothing edits or deletes them, so earlier versions stay as
+ * published. Every logged-in user can read them.
+ */
+export interface ConstitutionVersion extends Omit<ConstitutionVersionSummary, 'id'> {
+  text: string;
+}
+
+/**
+ * constitution/current: the current version, which is the latest published, and every version
+ * newest first, so the app reads one small document to know both. Written in the same
+ * transaction as each new version.
+ */
+export interface ConstitutionIndex {
+  current: ConstitutionVersionSummary;
+  versions: ConstitutionVersionSummary[];
 }
 
 export const JOB_OUTCOMES = ['succeeded', 'retrying', 'failed'] as const;
