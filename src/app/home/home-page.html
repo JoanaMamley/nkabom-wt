@@ -1,16 +1,64 @@
-<section class="page">
-  <h1>Welcome to Nkabom</h1>
-  @if (email(); as address) {
-    <p>
-      You are logged in as <strong>{{ address }}</strong
-      >.
-    </p>
+@switch (state()) {
+  @case ('loading') {
+    <section class="page">
+      <h1>Welcome to Nkabom</h1>
+      <p>Loading…</p>
+    </section>
   }
-  <p>Your registration form is coming soon.</p>
-  @if (primaryAdmin()) {
-    <p><a routerLink="/admins">Manage admins</a></p>
+  @case ('error') {
+    <section class="page">
+      <h1>Welcome to Nkabom</h1>
+      <p class="form-error" role="alert">{{ unreachable }}</p>
+      <div class="actions">
+        <button type="button" class="primary" (click)="load()">Try again</button>
+        <button type="button" (click)="logOut()">Log out</button>
+      </div>
+    </section>
   }
-  <div class="actions">
-    <button type="button" (click)="logOut()">Log out</button>
-  </div>
-</section>
+  @case ('register') {
+    <section class="page">
+      <h1>Complete your registration</h1>
+      <p>
+        Tell us about yourself to join Nkabom. An admin checks each registration before you can use
+        the rest of the site.
+      </p>
+      <!-- Loaded only here, so its date picker, list and photo upload never add to the app's first
+      download. -->
+      @defer {
+        <app-registration-form (registered)="registered()" />
+      } @loading (minimum 300ms) {
+        <p>Loading the form…</p>
+      } @error {
+        <p class="form-error" role="alert">{{ unreachable }}</p>
+      }
+    </section>
+  }
+  @case ('pending') {
+    <section class="page">
+      <h1>Thank you for registering</h1>
+      <p class="status" role="status">
+        Your registration is waiting for an admin to approve it. We'll email you once they have.
+      </p>
+      <div class="actions">
+        <button type="button" (click)="logOut()">Log out</button>
+      </div>
+    </section>
+  }
+  @case ('ready') {
+    <section class="page">
+      <h1>Welcome to Nkabom</h1>
+      @if (email(); as address) {
+        <p>
+          You are logged in as <strong>{{ address }}</strong
+          >.
+        </p>
+      }
+      @if (primaryAdmin()) {
+        <p><a routerLink="/admins">Manage admins</a></p>
+      }
+      <div class="actions">
+        <button type="button" (click)="logOut()">Log out</button>
+      </div>
+    </section>
+  }
+}

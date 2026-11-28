@@ -1,0 +1,165 @@
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate class="registration">
+  <div class="reg-field">
+    <label for="first-names">First name(s)</label>
+    <input
+      pInputText
+      id="first-names"
+      formControlName="firstNames"
+      autocomplete="given-name"
+      [attr.maxlength]="maxTextLength"
+      [invalid]="invalid('firstNames')"
+      [attr.aria-invalid]="invalid('firstNames')"
+      [attr.aria-describedby]="invalid('firstNames') ? 'first-names-error' : null"
+    />
+    @if (invalid('firstNames')) {
+      <p id="first-names-error" class="field-error">Enter your first name or names.</p>
+    }
+  </div>
+
+  <div class="reg-field">
+    <label for="surname">Surname</label>
+    <input
+      pInputText
+      id="surname"
+      formControlName="surname"
+      autocomplete="family-name"
+      [attr.maxlength]="maxTextLength"
+      [invalid]="invalid('surname')"
+      [attr.aria-invalid]="invalid('surname')"
+      [attr.aria-describedby]="invalid('surname') ? 'surname-error' : null"
+    />
+    @if (invalid('surname')) {
+      <p id="surname-error" class="field-error">Enter your surname.</p>
+    }
+  </div>
+
+  <div class="reg-field">
+    <label for="date-of-birth">Date of birth</label>
+    <p-datepicker
+      inputId="date-of-birth"
+      formControlName="dateOfBirth"
+      dateFormat="dd/mm/yy"
+      placeholder="DD/MM/YYYY"
+      [showIcon]="true"
+      iconDisplay="input"
+      [minDate]="earliestBirthDate"
+      [maxDate]="latestBirthDate"
+      [defaultDate]="calendarStart"
+      [invalid]="invalid('dateOfBirth')"
+      appendTo="body"
+      [fluid]="true"
+    />
+    <p id="date-of-birth-hint" class="hint" [class.field-error]="invalid('dateOfBirth')">
+      @if (invalid('dateOfBirth')) {
+        Enter a real date in the past, as DD/MM/YYYY.
+      } @else {
+        Only the day and month go on the executives' birthday calendar, never the year.
+      }
+    </p>
+  </div>
+
+  <div class="reg-field">
+    <span id="stage-label" class="label">Are you a student or working?</span>
+    <p-selectbutton
+      formControlName="stage"
+      [options]="stageOptions"
+      optionLabel="label"
+      optionValue="value"
+      [allowEmpty]="false"
+      [invalid]="invalid('stage')"
+      ariaLabelledBy="stage-label"
+      [fluid]="true"
+    />
+    @if (invalid('stage')) {
+      <p class="field-error">Choose one.</p>
+    }
+  </div>
+
+  <div class="reg-field">
+    <label for="course-or-occupation">{{ courseLabel() }}</label>
+    <input
+      pInputText
+      id="course-or-occupation"
+      formControlName="courseOrOccupation"
+      [attr.maxlength]="maxTextLength"
+      [invalid]="invalid('courseOrOccupation')"
+      [attr.aria-invalid]="invalid('courseOrOccupation')"
+      [attr.aria-describedby]="invalid('courseOrOccupation') ? 'course-error' : null"
+    />
+    @if (invalid('courseOrOccupation')) {
+      <p id="course-error" class="field-error">Enter your {{ courseLabel().toLowerCase() }}.</p>
+    }
+  </div>
+
+  <div class="reg-field">
+    <label id="graduation-year-label" for="graduation-year">{{ yearLabel() }}</label>
+    <p-select
+      inputId="graduation-year"
+      formControlName="graduationYear"
+      [options]="graduationYears"
+      placeholder="Choose a year"
+      [filter]="true"
+      filterPlaceholder="Type a year"
+      [invalid]="invalid('graduationYear')"
+      ariaLabelledBy="graduation-year-label"
+      appendTo="body"
+      [fluid]="true"
+    />
+    <p class="hint" [class.field-error]="invalid('graduationYear')">
+      @if (invalid('graduationYear')) {
+        Choose the year you finished, or expect to finish, tertiary education.
+      } @else {
+        From tertiary education: the year you finished, or expect to.
+      }
+    </p>
+  </div>
+
+  <div class="reg-field">
+    <span id="photo-label" class="label">Profile photo</span>
+    <div class="photo">
+      @if (photoPreview(); as preview) {
+        <img [src]="preview" alt="Your chosen photo" class="photo-preview" />
+      } @else {
+        <span class="photo-preview photo-empty pi pi-user" aria-hidden="true"></span>
+      }
+      <p-fileupload
+        mode="basic"
+        [auto]="true"
+        [customUpload]="true"
+        (uploadHandler)="uploadPhoto($event)"
+        [accept]="photoTypes"
+        [maxFileSize]="maxPhotoBytes"
+        invalidFileTypeMessageSummary="{0}:"
+        invalidFileTypeMessageDetail="photos must be JPG, PNG or WebP."
+        invalidFileSizeMessageSummary="{0}:"
+        invalidFileSizeMessageDetail="photos must be 5 MB or smaller."
+        [chooseLabel]="photoPath() ? 'Change photo' : 'Choose photo'"
+        chooseIcon="pi-camera"
+        [disabled]="photoUploading()"
+      />
+    </div>
+    <p class="hint" role="status" [class.field-error]="photoError() || photoMissing()">
+      @if (photoUploading()) {
+        Uploading your photo…
+      } @else if (photoError(); as message) {
+        {{ message }}
+      } @else if (photoMissing()) {
+        Choose a photo of yourself.
+      } @else if (photoPath()) {
+        Photo uploaded.
+      } @else {
+        JPG, PNG or WebP, up to 5 MB. Other members see it in the mentor directory.
+      }
+    </p>
+  </div>
+
+  @if (error(); as message) {
+    <p class="form-error" role="alert">{{ message }}</p>
+  }
+
+  <div class="actions">
+    <button pButton type="submit" [disabled]="busy() || photoUploading()" [fluid]="true">
+      <span pButtonLabel>{{ busy() ? 'Sending…' : 'Send registration' }}</span>
+    </button>
+  </div>
+</form>

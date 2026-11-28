@@ -1,5 +1,5 @@
 import { FirebaseApp } from 'firebase/app';
-import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
+import { connectFirestoreEmulator, doc, getDoc, getFirestore } from 'firebase/firestore';
 import type { Firestore } from 'firebase/firestore';
 
 import { environment } from '../../environments/environment';
@@ -9,6 +9,7 @@ import { environment } from '../../environments/environment';
 // import() of the SDK itself would bundle every export (about 260 kB more), so as stories need
 // doc, getDoc, query and the like, add them to the import and re-export them from this file.
 export type { Firestore };
+export { doc, getDoc };
 
 export function initFirestore(app: FirebaseApp): Firestore {
   const firestore = getFirestore(app);

@@ -1,0 +1,83 @@
+import { TestBed } from '@angular/core/testing';
+
+import { Api, ApiError } from './api';
+import { FIRESTORE_LOADER } from './firebase';
+import { UNREACHABLE } from './messages';
+import { MyProfile } from './profile';
+
+describe('MyProfile (NKB-301)', () => {
+  const api = { post: vi.fn() };
+  const fetchMock = vi.fn();
+  const photo = new File(['photo'], 'me.png', { type: 'image/png' });
+
+  beforeEach(() => {
+    api.post
+      .mockReset()
+      .mockImplementation(async (path: string) =>
+        path === '/v1/photos/upload-url'
+          ? { url: 'https://worker.test/photos/ama/1.png?sig=x', path: 'photos/ama/1.png' }
+          : {},
+      );
+    fetchMock.mockReset().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: Api, useValue: api },
+        { provide: FIRESTORE_LOADER, useValue: vi.fn() },
+      ],
+    });
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('asks the Worker for a link of the photo’s type and size, uploads to it, and gives the path', async () => {
+    const path = await TestBed.inject(MyProfile).uploadPhoto(photo);
+
+    expect(api.post).toHaveBeenCalledWith('/v1/photos/upload-url', {
+      contentType: 'image/png',
+      size: photo.size,
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://worker.test/photos/ama/1.png?sig=x',
+      expect.objectContaining({
+        method: 'PUT',
+        headers: { 'Content-Type': 'image/png' },
+        body: photo,
+      }),
+    );
+    expect(path).toBe('photos/ama/1.png');
+  });
+
+  it('passes on why the Worker refused the upload', async () => {
+    fetchMock.mockResolvedValue(
+      Response.json({ error: 'Photo link has expired' }, { status: 403 }),
+    );
+
+    await expect(TestBed.inject(MyProfile).uploadPhoto(photo)).rejects.toEqual(
+      new ApiError(403, 'Photo link has expired'),
+    );
+  });
+
+  it('says Nkabom could not be reached when the upload fails to connect', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    await expect(TestBed.inject(MyProfile).uploadPhoto(photo)).rejects.toEqual(
+      new ApiError(0, UNREACHABLE),
+    );
+  });
+
+  it('sends the registration to the Worker', async () => {
+    const details = {
+      firstNames: 'Ama',
+      surname: 'Mensah',
+      dateOfBirth: '1998-03-01',
+      stage: 'student' as const,
+      courseOrOccupation: 'Nursing',
+      graduationYear: 2027,
+      photoPath: 'photos/ama/1.png',
+    };
+    await TestBed.inject(MyProfile).register(details);
+
+    expect(api.post).toHaveBeenCalledWith('/v1/registration', details);
+  });
+});
