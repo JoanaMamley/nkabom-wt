@@ -1,0 +1,88 @@
+<section class="dev-accounts">
+  <h1>Accounts</h1>
+  <p class="notice" role="note">
+    <span class="pi pi-wrench" aria-hidden="true"></span>
+    For development and testing only. This page is not in the live site.
+  </p>
+
+  @if (done(); as message) {
+    <p class="status" role="status">{{ message }}</p>
+  }
+  @if (error(); as message) {
+    <p class="form-error" role="alert">{{ message }}</p>
+  }
+
+  @if (accounts() === null) {
+    <p>Loading accounts…</p>
+  } @else {
+    <div class="toolbar">
+      <label for="account-search" class="visually-hidden">Search by email address</label>
+      <input
+        pInputText
+        id="account-search"
+        type="search"
+        placeholder="Search by email address"
+        [value]="search()"
+        (input)="search.set($any($event.target).value)"
+      />
+      <span class="count">{{ shown().length }} of {{ accounts()!.length }} accounts</span>
+    </div>
+
+    <p-table [value]="shown()" dataKey="uid" [tableStyle]="{ width: '100%' }">
+      <ng-template #header>
+        <tr>
+          <th scope="col">Email</th>
+          <th scope="col">Role</th>
+          <th scope="col" class="wide-only">Logs in with</th>
+          <th scope="col" class="wide-only">Created</th>
+          <th scope="col" class="wide-only">Last login</th>
+          <th scope="col"><span class="visually-hidden">Actions</span></th>
+        </tr>
+      </ng-template>
+      <ng-template #body let-account>
+        <tr>
+          <td class="email">
+            {{ account.email ?? '(no email)' }}
+            @if (!account.emailVerified) {
+              <span class="muted"> · not confirmed</span>
+            }
+            @if (account.disabled) {
+              <span class="muted"> · deactivated</span>
+            }
+          </td>
+          <td>
+            <p-tag [value]="roleName(account.role)" [severity]="roleSeverity(account.role)" />
+          </td>
+          <td class="wide-only">{{ providerNames(account.providers) }}</td>
+          <td class="wide-only">{{ account.createdAt | date: 'd MMM y, HH:mm' }}</td>
+          <td class="wide-only">{{ account.lastLoginAt | date: 'd MMM y, HH:mm' }}</td>
+          <td class="actions">
+            @if (account.self) {
+              <span class="muted">You</span>
+            } @else {
+              <button
+                pButton
+                type="button"
+                severity="danger"
+                [text]="true"
+                [disabled]="busy() !== null"
+                [attr.aria-label]="'Delete ' + (account.email ?? 'this account')"
+                (click)="confirmDelete(account)"
+              >
+                <i pButtonIcon class="pi pi-trash" aria-hidden="true"></i>
+                <span pButtonLabel>{{ busy() === account.uid ? 'Deleting…' : 'Delete' }}</span>
+              </button>
+            }
+          </td>
+        </tr>
+      </ng-template>
+      <ng-template #emptymessage>
+        <tr>
+          <td colspan="6">No accounts match.</td>
+        </tr>
+      </ng-template>
+    </p-table>
+  }
+
+  <p-confirmdialog />
+</section>

@@ -20,6 +20,8 @@
     "APP_URL": "http://localhost:4200",
     // Emails, links included, are written to the wrangler dev log instead of being sent.
     "EMAIL_PROVIDER": "log",
+    // The development accounts page (src/dev-accounts.ts). Never set for production.
+    "DEV_TOOLS": "on",
   },
   // Local KV is simulated by wrangler dev, so these IDs are only labels.
   "kv_namespaces": [
@@ -45,6 +47,8 @@
         "ALLOWED_ORIGINS": "https://nkabom-staging.web.app,https://nkabom-staging.firebaseapp.com,https://nkabom-staging--*.web.app",
         "APP_URL": "https://nkabom-staging.web.app",
         "EMAIL_PROVIDER": "gmail",
+        // The development accounts page (src/dev-accounts.ts). Never set for production.
+        "DEV_TOOLS": "on",
       },
       // IDs from npx wrangler kv namespace create (see the README). They are not secret.
       "kv_namespaces": [

@@ -59,7 +59,10 @@ describe('sendEmail', () => {
     expect(fetch).not.toHaveBeenCalled();
     expect(log).toHaveBeenCalledWith(
       'Email not sent (EMAIL_PROVIDER=log)',
-      expect.objectContaining({ to: 'ama@example.com', subject: 'Set your password for Nkabom' }),
+      { to: 'ama@example.com', subject: 'Set your password for Nkabom' },
+      expect.stringContaining(
+        '\nSet your password: https://nkabom.example/set-password?code=secret\n',
+      ),
     );
   });
 

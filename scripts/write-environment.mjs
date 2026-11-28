@@ -18,6 +18,8 @@ const TARGETS = {
     file: 'src/environments/environment.staging.ts',
     projectId: 'nkabom-staging',
     apiUrl: 'https://nkabom-api-staging.nkabomwt-project.workers.dev',
+    // The development accounts page (NKB-214). Never for production.
+    devTools: true,
   },
   production: {
     file: 'src/environments/environment.ts',
@@ -81,6 +83,7 @@ function environmentFile(config, privacyContact) {
     `// Written by scripts/write-environment.mjs for the ${name} deploy. Not committed.`,
     'export const environment: Environment = {',
     '  production: true,',
+    ...(target.devTools ? ['  devTools: true,'] : []),
     `  privacyContact: ${JSON.stringify(privacyContact)},`,
     `  apiUrl: ${JSON.stringify(target.apiUrl)},`,
     '  firebase: {',

@@ -1,0 +1,60 @@
+.dev-accounts {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 1rem 0 2rem;
+}
+
+.notice {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--color-surface);
+  color: var(--color-warning);
+  font-weight: 600;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  margin: 1rem 0;
+
+  input {
+    flex: 1 1 16rem;
+    max-width: 24rem;
+  }
+}
+
+.count,
+.muted {
+  color: var(--color-text-muted);
+}
+
+.email {
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  text-align: end;
+  white-space: nowrap;
+}
+
+// On a phone, only the email, role and Delete, so the table fits.
+@media (max-width: calc(48rem - 0.02px)) {
+  .wide-only {
+    display: none;
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

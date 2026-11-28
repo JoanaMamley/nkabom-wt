@@ -1,8 +1,9 @@
 import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { ActivatedRouteSnapshot, provideRouter, RouterStateSnapshot } from '@angular/router';
 
 import { Accounts } from './accounts';
-import { Access, defaultDeny } from './guards';
+import { Access, defaultDeny, requireRole } from './guards';
 import { Session } from './session';
 
 describe('defaultDeny', () => {
@@ -57,5 +58,38 @@ describe('defaultDeny', () => {
     user = null;
     await open('public');
     expect(currentUser).not.toHaveBeenCalled();
+  });
+});
+
+describe('requireRole (NKB-214)', () => {
+  const session = { resume: vi.fn(async () => undefined), role: signal<string | null>(null) };
+
+  beforeEach(() => {
+    session.resume.mockClear();
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: Session, useValue: session }],
+    });
+  });
+
+  async function open(role: string | null): Promise<string> {
+    session.role.set(role);
+    const route = {
+      data: { roles: ['admin', 'primaryAdmin'] },
+    } as unknown as ActivatedRouteSnapshot;
+    const result = await TestBed.runInInjectionContext(() =>
+      requireRole(route, {} as RouterStateSnapshot),
+    );
+    return result === true ? 'allowed' : String(result);
+  }
+
+  it('lets the roles a page is for in, once the Worker has given the role', async () => {
+    expect(await open('admin')).toBe('allowed');
+    expect(await open('primaryAdmin')).toBe('allowed');
+    expect(session.resume).toHaveBeenCalled();
+  });
+
+  it('sends anyone else, or an account whose role is unknown, to their home page', async () => {
+    expect(await open('member')).toBe('/home');
+    expect(await open(null)).toBe('/home');
   });
 });

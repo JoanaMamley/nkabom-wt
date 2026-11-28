@@ -17,28 +17,55 @@ describe('ThemeToggle', () => {
     });
   });
 
-  async function button(): Promise<HTMLButtonElement> {
+  async function render() {
     const fixture = TestBed.createComponent(ThemeToggle);
     await fixture.whenStable();
-    return (fixture.nativeElement as HTMLElement).querySelector('button')!;
+    const element = fixture.nativeElement as HTMLElement;
+    return { fixture, element, input: element.querySelector<HTMLInputElement>('input')! };
   }
 
-  it('names the mode it switches to', async () => {
-    expect((await button()).getAttribute('aria-label')).toBe('Switch to dark mode');
+  it('is a Dark mode switch, on in dark mode (NKB-214)', async () => {
+    let { input } = await render();
+    expect(input.getAttribute('role')).toBe('switch');
+    expect(input.getAttribute('aria-label')).toBe('Dark mode');
+    expect(input.checked).toBe(false);
 
     mode.set('dark');
-    expect((await button()).getAttribute('aria-label')).toBe('Switch to light mode');
+    ({ input } = await render());
+    expect(input.checked).toBe(true);
+  });
+
+  it('shows the sun on its handle in light mode, and the moon in dark mode', async () => {
+    expect((await render()).element.querySelector('.handle-icon')?.classList).toContain('pi-sun');
+
+    mode.set('dark');
+    expect((await render()).element.querySelector('.handle-icon')?.classList).toContain('pi-moon');
   });
 
   it('switches mode when pressed', async () => {
-    const fixture = TestBed.createComponent(ThemeToggle);
-    await fixture.whenStable();
-    const element = (fixture.nativeElement as HTMLElement).querySelector('button')!;
+    const { fixture, input } = await render();
 
-    element.click();
+    input.click();
     await fixture.whenStable();
 
     expect(toggle).toHaveBeenCalledOnce();
-    expect(element.getAttribute('aria-label')).toBe('Switch to light mode');
+    expect(input.checked).toBe(true);
+  });
+
+  it('is a row with the moon and its label in the sidebar, which switches when clicked', async () => {
+    const fixture = TestBed.createComponent(ThemeToggle);
+    fixture.componentRef.setInput('fill', true);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const row = element.querySelector<HTMLLabelElement>('label.row')!;
+
+    expect(element.classList).toContain('fill');
+    expect(row.querySelector('.pi')?.classList).toContain('pi-moon');
+    expect(row.textContent?.trim()).toBe('Dark mode');
+    expect(row.control).toBe(element.querySelector('input[role="switch"]'));
+
+    row.click();
+    await fixture.whenStable();
+    expect(toggle).toHaveBeenCalledOnce();
   });
 });

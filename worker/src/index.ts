@@ -7,6 +7,7 @@ import {
   setAdminRole,
 } from './admins';
 import { preflight, withCors } from './cors';
+import { deleteDevAccount, listDevAccounts } from './dev-accounts';
 import type { Env } from './env';
 import { sendEmail } from './email';
 import { HttpError, json } from './http';
@@ -54,6 +55,12 @@ async function route(request: Request, env: Env): Promise<Response> {
   const { pathname } = new URL(request.url);
   if (pathname.startsWith('/photos/')) {
     return servePhoto(request, env);
+  }
+  // The development accounts page (dev-accounts.ts, NKB-214), local and staging only.
+  const devAccount = /^\/v1\/dev\/accounts\/([^/]+)$/.exec(pathname);
+  if (devAccount) {
+    allow(request, 'DELETE');
+    return deleteDevAccount(env, await requireAccount(request, env), devAccount[1]);
   }
   const admin = /^\/v1\/admins\/([^/]+)(?:\/(deactivate|reactivate))?$/.exec(pathname);
   if (admin) {
@@ -110,6 +117,9 @@ async function route(request: Request, env: Env): Promise<Response> {
     case '/v1/photos/download-url':
       allow(request, 'POST');
       return getPhotoDownloadUrl(request, env, await requireAccount(request, env));
+    case '/v1/dev/accounts':
+      allow(request, 'GET');
+      return listDevAccounts(env, await requireAccount(request, env));
     case '/v1/email/test':
       allow(request, 'POST');
       return sendTestEmail(env, await requireAccount(request, env));

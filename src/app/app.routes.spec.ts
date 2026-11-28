@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Route, Router } from '@angular/router';
 
@@ -5,6 +6,7 @@ import { routes } from './app.routes';
 import { Accounts } from './core/accounts';
 import { defaultDeny } from './core/guards';
 import { Session } from './core/session';
+import { NAV_GROUPS } from './pages';
 
 interface Page {
   url: string;
@@ -39,13 +41,14 @@ const PUBLIC_PAGES = [
 
 describe('routes (FR-1.12)', () => {
   let user: { emailVerified: boolean } | null;
+  const role = signal<string | null>('member');
 
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
         { provide: Accounts, useValue: { currentUser: async () => user } },
-        { provide: Session, useValue: { resume: vi.fn() } },
+        { provide: Session, useValue: { resume: vi.fn(), role } },
       ],
     });
   });
@@ -72,6 +75,19 @@ describe('routes (FR-1.12)', () => {
     const reached = await reachable();
     expect(reached).toContain('/home');
     expect(reached).not.toContain('/login');
+  });
+
+  it('gives every page in the sidebar an address, keeping admin pages from members (NKB-214)', async () => {
+    user = { emailVerified: true };
+    const links = NAV_GROUPS.flatMap(({ pages }) => pages.map(({ link }) => link));
+
+    role.set('primaryAdmin');
+    expect(await reachable()).toEqual(expect.arrayContaining(links));
+
+    role.set('member');
+    const forMembers = await reachable();
+    expect(forMembers).toContain('/mentors');
+    expect(forMembers).not.toContain('/admin/members');
   });
 
   it('treats an account whose email is not verified as logged out', async () => {

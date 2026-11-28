@@ -1,16 +1,26 @@
-<button type="button" [attr.aria-label]="label()" [title]="label()" (click)="theme.toggle()">
-  @if (theme.mode() === 'dark') {
-    <!-- Sun: switches to light mode -->
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="12" cy="12" r="4.5" />
-      <path
-        d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"
-      />
-    </svg>
-  } @else {
-    <!-- Moon: switches to dark mode -->
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z" />
-    </svg>
-  }
-</button>
+@if (fill()) {
+  <!-- In the sidebar: a row with the moon, the label and PrimeNG's switch, all of it clickable. -->
+  <label class="row" for="dark-mode-switch">
+    <span class="pi pi-moon" aria-hidden="true"></span>
+    <span class="text">Dark mode</span>
+    <p-toggleswitch inputId="dark-mode-switch" [ngModel]="dark()" (onChange)="theme.toggle()" />
+  </label>
+} @else {
+  <!-- Elsewhere: the switch alone, with the sun or the moon on its handle. -->
+  <p-toggleswitch
+    class="compact"
+    [ngModel]="dark()"
+    (onChange)="theme.toggle()"
+    ariaLabel="Dark mode"
+    [title]="label()"
+  >
+    <ng-template #handle let-checked="checked">
+      <span
+        class="pi handle-icon"
+        [class.pi-moon]="checked"
+        [class.pi-sun]="!checked"
+        aria-hidden="true"
+      ></span>
+    </ng-template>
+  </p-toggleswitch>
+}

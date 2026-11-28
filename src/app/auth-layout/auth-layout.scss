@@ -158,8 +158,12 @@ $wide: 48rem;
   margin: 0 auto;
 }
 
+// A gap rather than spaces between the links and the dot, which Angular strips from the template.
 .panel-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
   margin: 1.5rem 0 0;
   font-size: 0.875rem;
-  text-align: center;
 }

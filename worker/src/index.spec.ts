@@ -376,11 +376,8 @@ describe('POST /v1/email/test', () => {
     expect(await response.json()).toEqual({ sentTo: 'ama@example.com' });
     expect(log).toHaveBeenCalledWith(
       'Email not sent (EMAIL_PROVIDER=log)',
-      expect.objectContaining({
-        to: 'ama@example.com',
-        subject: 'Nkabom test notification',
-        text: expect.stringContaining('http://localhost:4200/settings'),
-      }),
+      { to: 'ama@example.com', subject: 'Nkabom test notification' },
+      expect.stringContaining('http://localhost:4200/settings'),
     );
   });
 

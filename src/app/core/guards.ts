@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { CanActivateChildFn, Router } from '@angular/router';
+import { CanActivateChildFn, CanActivateFn, Router } from '@angular/router';
 
 import { Accounts } from './accounts';
 import { Session } from './session';
@@ -35,4 +35,18 @@ export const defaultDeny: CanActivateChildFn = async (route) => {
   }
   void session.resume();
   return true;
+};
+
+/**
+ * A page for some roles only, given as route data `roles` (NKB-214), such as the admin pages:
+ * anyone else goes to their home page. It waits for the Worker to give the account's role. The
+ * Worker still checks the role for any data the page asks for, so this only keeps the page itself
+ * out of the way.
+ */
+export const requireRole: CanActivateFn = async (route) => {
+  const [router, session] = [inject(Router), inject(Session)];
+  const roles = (route.data['roles'] as readonly string[] | undefined) ?? [];
+  await session.resume();
+  const role = session.role();
+  return role !== null && roles.includes(role) ? true : router.parseUrl('/home');
 };

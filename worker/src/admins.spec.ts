@@ -134,8 +134,8 @@ const createAdmin = (body: unknown = NEW_ADMIN, uid: string | null = 'efua', tes
 
 /** The set-password links in the emails written to the log. */
 function sentLinks(): URL[] {
-  return (log.mock.calls as [string, { text?: string }][])
-    .map(([, email]) => /http\S+set-password\S+/.exec(email?.text ?? ''))
+  return (log.mock.calls as [string, unknown, string?][])
+    .map(([, , text]) => /http\S+set-password\S+/.exec(text ?? ''))
     .filter((match) => match !== null)
     .map((match) => new URL(match[0]));
 }
@@ -303,8 +303,8 @@ describe('the set-password link', () => {
     expect((await useLink(link, 'a new password', '/v1/password/reset')).status).toBe(400);
 
     await post('/v1/password/reset-link', { email: 'abena@example.com' }, null);
-    const reset = (log.mock.calls as [string, { text?: string }][])
-      .map(([, email]) => /http\S+reset-password\S+/.exec(email?.text ?? ''))
+    const reset = (log.mock.calls as [string, unknown, string?][])
+      .map(([, , text]) => /http\S+reset-password\S+/.exec(text ?? ''))
       .find((match) => match !== null)!;
     expect((await useLink(new URL(reset[0]), 'a new password')).status).toBe(400);
   });
@@ -883,8 +883,8 @@ describe('sign-ins after a password reset', () => {
     expect((await me()).status).toBe(200);
 
     await post('/v1/password/reset-link', { email: 'ama@example.com' }, null);
-    const reset = (log.mock.calls as [string, { text?: string }][])
-      .map(([, email]) => /http\S+reset-password\S+/.exec(email?.text ?? ''))
+    const reset = (log.mock.calls as [string, unknown, string?][])
+      .map(([, , text]) => /http\S+reset-password\S+/.exec(text ?? ''))
       .find((match) => match !== null)!;
     expect((await useLink(new URL(reset[0]), 'a new password', '/v1/password/reset')).status).toBe(
       200,

@@ -1,5 +1,7 @@
 import { DOCUMENT, Injectable, computed, effect, inject, signal } from '@angular/core';
 
+import { DARK_MODE_CLASS } from './primeng-theme';
+
 export type ThemeMode = 'light' | 'dark';
 
 /** localStorage key for the user's choice. The inline script in index.html reads the same key. */
@@ -47,6 +49,8 @@ export class Theme {
       } else {
         delete root.dataset['theme'];
       }
+      // PrimeNG's dark mode, which needs a class whether the mode was chosen or is the device's.
+      root.classList.toggle(DARK_MODE_CLASS, this.mode() === 'dark');
       this.document
         .querySelector('meta[name="theme-color"]')
         ?.setAttribute('content', THEME_COLORS[this.mode()]);

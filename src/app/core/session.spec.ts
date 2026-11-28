@@ -211,6 +211,50 @@ describe('Session', () => {
     expect(accounts.signOut).not.toHaveBeenCalled();
   });
 
+  it('keeps the role the Worker gives, until logging out (NKB-214)', async () => {
+    expect(session.role()).toBeNull();
+    expect(session.signedIn()).toBe(false);
+    api.get.mockResolvedValue(admin());
+
+    await session.start();
+    expect(session.role()).toBe('admin');
+    expect(session.signedIn()).toBe(true);
+
+    await session.logOut();
+    expect(session.role()).toBeNull();
+    expect(session.signedIn()).toBe(false);
+  });
+
+  it('has the role for every caller once the app has opened, however many ask at once', async () => {
+    let answer!: (me: Me) => void;
+    api.get.mockReturnValue(new Promise<Me>((resolve) => (answer = resolve)));
+
+    const first = session.resume();
+    await vi.advanceTimersByTimeAsync(0); // It is watching now, waiting for the Worker.
+    // As requireRole does on a page opened by its address: the role must be there when it resumes.
+    const roleSeen = session.resume().then(() => session.role());
+    await vi.advanceTimersByTimeAsync(0);
+    answer({ ...MEMBER, role: 'primaryAdmin' });
+    await first;
+
+    expect(await roleSeen).toBe('primaryAdmin');
+  });
+
+  it('knows someone is logged in even when the Worker cannot be reached', async () => {
+    api.get.mockRejectedValue(new ApiError(0, 'Nkabom could not be reached.'));
+
+    await session.resume();
+
+    expect(session.signedIn()).toBe(true);
+    expect(session.role()).toBeNull();
+  });
+
+  it('picks up the role when the app opens with a saved sign-in', async () => {
+    await session.resume();
+
+    expect(session.role()).toBe('member');
+  });
+
   it('stops watching after logging out', async () => {
     await session.start();
     await session.logOut();
