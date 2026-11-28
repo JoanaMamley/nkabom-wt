@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 
 import { ApiError } from '../core/api';
-import { MyProfile } from '../core/profile';
+import { UnreadablePhotoError } from '../core/photo-resize';
+import { MAX_CHOSEN_PHOTO_BYTES, MyProfile } from '../core/profile';
 import { isoDate, RegistrationForm } from './registration-form';
 
 /** The parts of the form the tests reach into: PrimeNG's date picker and lists are set directly. */
@@ -175,6 +176,23 @@ describe('RegistrationForm (NKB-301)', () => {
     expect(text()).toContain('Photos must be 5 MB or smaller');
     await send();
     expect(profile.register).not.toHaveBeenCalled();
+  });
+
+  it('lets members choose photos of up to 15 MB, as they are resized before uploading (NKB-302)', async () => {
+    const { page, text } = await render();
+    const picker = page.querySelector('p-fileupload input[type=file]') as HTMLInputElement;
+
+    expect(text()).toContain('JPG, PNG or WebP, up to 15 MB.');
+    expect(picker.accept).toBe('image/jpeg,image/png,image/webp');
+    expect(MAX_CHOSEN_PHOTO_BYTES).toBe(15 * 1024 * 1024);
+  });
+
+  it('says so when the chosen file cannot be opened as a photo (NKB-302)', async () => {
+    profile.uploadPhoto.mockRejectedValue(new UnreadablePhotoError());
+    const { fillIn, text } = await render();
+    await fillIn();
+
+    expect(text()).toContain('This photo could not be opened. Try another one.');
   });
 });
 
