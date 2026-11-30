@@ -82,16 +82,6 @@ describe('ProfilePage (NKB-304)', () => {
     expect(page.querySelector('img.photo')).toBeNull();
   });
 
-  it('confirms the details are still right, moving only the last-updated time on', async () => {
-    const { click, text } = await render();
-    profile.load.mockResolvedValue({ ...member, updatedAt: new Date(2026, 10, 28, 9, 5) });
-    await click('My details are still right');
-
-    expect(profile.edit).toHaveBeenCalledWith({});
-    expect(text()).toContain('your details are confirmed as up to date');
-    expect(text()).toContain('Last updated 28 November 2026 at 09:05');
-  });
-
   it('opens the profile form with the details, and shows the saved changes', async () => {
     const { page, click, text } = await render();
     await click('Edit my details');

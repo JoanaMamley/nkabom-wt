@@ -47,7 +47,7 @@ Functional requirements, Release 1. 17 October 2026.
 - **FR-2.2** Validation: the date of birth must be a valid past date, the graduation year must be within a sensible range (for example 1990 to current year + 8), and errors show inline.
 - **FR-2.3** The photo upload accepts JPG, PNG, and WebP up to a size limit (for example 5 MB). The system resizes and compresses the image and stores it in private object storage.
 - **FR-2.4** Members can view and edit their own details at any time.
-- **FR-2.5** Each profile has a "last updated" timestamp. The system sends a yearly email reminder asking members to confirm or update their details. Sends are spread over several days if the volume would exceed the email provider's daily limit.
+- **FR-2.5** Each profile has a "last updated" timestamp, which moves on when the member edits their details. (The yearly email reminder once planned here was dropped in November 2026 as not needed.)
 - **FR-2.6** A member can have only one profile. Duplicate detection warns on identical name plus date of birth.
 - **FR-2.7** The registration form includes a consent checkbox and a link to the privacy notice, in line with Ghana's Data Protection Act. The notice states that name, photo, occupation or course, and graduation year are visible to other members through the mentor directory (FR-3.1, FR-5.2), and that birthdays are shared with the executives (FR-1.14).
 - **FR-2.8** Members can request deletion of their account and data. Deletion also removes the member's birthday event from the calendar (FR-4.4).

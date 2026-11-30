@@ -1,7 +1,9 @@
 import { inject } from '@angular/core';
 import { CanActivateChildFn, CanActivateFn, Router } from '@angular/router';
 
+import { HOME, memberMayOpen } from '../pages';
 import { Accounts } from './accounts';
+import { Membership } from './membership';
 import { Session } from './session';
 
 /**
@@ -49,4 +51,43 @@ export const requireRole: CanActivateFn = async (route) => {
   await session.resume();
   const role = session.role();
   return role !== null && roles.includes(role) ? true : router.parseUrl('/home');
+};
+
+/**
+ * The member pages, for approved members (FR-2.9, NKB-306). A pending member may open only Home,
+ * which is their waiting page, and the pages marked openWhilePending in pages.ts; a member who has
+ * not registered, was not approved or was deactivated, Home only. Anyone else goes to Home, which
+ * says why. Admins are not members and are not limited here. It waits for the Worker to give the
+ * role and for the member's profile (core/membership.ts); if either cannot be had, Home says so.
+ * The Firestore rules and the Worker still decide what data a member gets.
+ */
+export const requireApproved: CanActivateFn = async (route) => {
+  const [router, session, accounts, membership] = [
+    inject(Router),
+    inject(Session),
+    inject(Accounts),
+    inject(Membership),
+  ];
+  const home = router.parseUrl(HOME);
+  await session.resume();
+  const role = session.role();
+  if (role === null) {
+    return home;
+  }
+  if (role !== 'member') {
+    return true;
+  }
+  const user = await accounts.currentUser();
+  if (!user) {
+    return home;
+  }
+  try {
+    await membership.watch(user.uid);
+  } catch {
+    return home;
+  }
+  const access = membership.access();
+  return access !== null && memberMayOpen(access, `/${route.routeConfig?.path ?? ''}`)
+    ? true
+    : home;
 };

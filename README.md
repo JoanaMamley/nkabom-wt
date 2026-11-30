@@ -198,6 +198,16 @@ Everything needs a login except login, sign-up, the privacy notice and the terms
 - **Data:** the Firestore rules open nothing to a signed-out user, and any path they do not name is closed (see [Data model](#data-model)); `tests/firestore.rules.spec.ts` tries every collection logged out.
 - **Worker:** every endpoint needs a sign-in except the ones listed under [Worker](#worker).
 
+### Members awaiting approval
+
+A member's pages wait for an admin to approve their registration (FR-2.9, NKB-306). `Membership` ([src/app/core/membership.ts](src/app/core/membership.ts)) watches the member's own `members/{uid}` with Firestore's `onSnapshot` for the whole session: `Session` starts it when the Worker gives a member's role, and resets it at logout. Admins are not members and are not limited.
+
+- **Approved:** every member page.
+- **Pending:** Home, which is their waiting page, and the pages marked `openWhilePending` in [src/app/pages.ts](src/app/pages.ts): My profile, to put a mistake right before an admin looks, and the constitution they accepted.
+- **Not registered, rejected or deactivated:** Home only, which shows the registration form or says why the site is closed.
+
+`requireApproved` ([src/app/core/guards.ts](src/app/core/guards.ts)) runs on every member page except Home, so a page typed into the address bar sends the member to Home too; if the role or the profile cannot be had, Home says so. The sidebar lists only the pages the member may open, and everything changes the moment an admin decides: a member on a page their access no longer covers, as when they are deactivated, goes to Home. These only keep pages out of the way. The data behind them is the rules' and the Worker's to protect: the directory is readable only by members with an entry of their own, which only approval gives, and the collections still to come, such as mentorships, must check the same.
+
 ## Worker
 
 The app's API is one Cloudflare Worker per environment, on the free plan at its `workers.dev` address, under the shared Cloudflare account's subdomain `nkabomwt-project`:
@@ -501,7 +511,7 @@ To switch provider, change `EMAIL_PROVIDER`; to add one, add a function for it i
 
 The `gmail` provider sends through Gmail's mail server, `smtp.gmail.com` on port 465 over TLS, signed in as the shared project account with an app password. No domain or email service is needed. It uses the Workers TCP sockets API ([worker/src/smtp.ts](worker/src/smtp.ts)), which allows every port but 25, and builds the message itself ([worker/src/mime.ts](worker/src/mime.ts)).
 
-**Daily limit:** Google allows a personal Gmail account about 500 emails a day, over a rolling 24 hours ([Gmail sending limits](https://support.google.com/mail/answer/22839)), and staging and production share the account. Large sends, such as the yearly profile reminder (FR-2.5), send at most `BULK_EMAILS_PER_DAY` (100) a day, so 1,000 members take 10 days, and approvals, invites and alerts keep room. Past the limit Gmail refuses with `550 5.4.5`, which shows in the `Email send failed` log, and sending resumes within a day.
+**Daily limit:** Google allows a personal Gmail account about 500 emails a day, over a rolling 24 hours ([Gmail sending limits](https://support.google.com/mail/answer/22839)), and staging and production share the account. Large sends, such as telling every member of a new constitution (FR-6.7, NKB-704), send at most `BULK_EMAILS_PER_DAY` (100) a day, so 1,000 members take 10 days, and approvals, invites and alerts keep room. Past the limit Gmail refuses with `550 5.4.5`, which shows in the `Email send failed` log, and sending resumes within a day.
 
 ### Setting up Gmail
 
@@ -537,10 +547,10 @@ An alternative only: Brevo needs a sending domain the project does not have. Its
 
 Reminders, clean-ups, calendar sync and backups run as tasks in the Worker ([worker/src/jobs.ts](worker/src/jobs.ts)). Each environment has two Cron Triggers, set in [worker/wrangler.jsonc](worker/wrangler.jsonc), within the free plan's 5 per account:
 
-| Schedule   | Cron          | Runs                                | For                                                             |
-| ---------- | ------------- | ----------------------------------- | --------------------------------------------------------------- |
-| `daily`    | `0 2 * * *`   | 02:00 UTC, which is also Ghana time | Once-a-day work: [backups](#backups), NKB-308, NKB-512, NKB-707 |
-| `frequent` | `*/5 * * * *` | Every 5 minutes                     | Checks that cannot wait a day (none yet)                        |
+| Schedule   | Cron          | Runs                                | For                                                    |
+| ---------- | ------------- | ----------------------------------- | ------------------------------------------------------ |
+| `daily`    | `0 2 * * *`   | 02:00 UTC, which is also Ghana time | Once-a-day work: [backups](#backups), NKB-512, NKB-707 |
+| `frequent` | `*/5 * * * *` | Every 5 minutes                     | Checks that cannot wait a day (none yet)               |
 
 Each trigger puts one message per task on the environment's `JOBS` queue (`nkabom-jobs-staging`, `nkabom-jobs-prod`), and the queue runs each task in an invocation of its own. That way each task gets the free plan's own limits (10 ms of CPU, 50 subrequests), and one failing task never stops the others.
 
@@ -567,7 +577,7 @@ Every task:
 - **Keeps its last status in Firestore**, since the logs last only 3 days: `jobStatus/{schedule}-{task}`, such as `jobStatus/daily-backupFirestore`, with `status` (`succeeded`, `retrying` or `failed`), the attempt, the error, `lastSucceededAt` and `consecutiveFailures`. Only the Worker can read or write it; look at it in the Firebase console.
 - **Emails the Primary Admins when every attempt fails,** once until the task succeeds again, so a task failing every 5 minutes sends one email, not hundreds. Until a Primary Admin exists (NKB-207), the email goes to the shared project account (`GMAIL_USER`).
 
-Large jobs, such as sending the yearly reminder in batches (NKB-308) or a calendar re-sync (NKB-507), should queue their own messages on `JOBS` rather than do everything in one task: add a message type to `JobMessage` and handle it in `runJobMessages`.
+Large jobs, such as emailing every member of a new constitution in batches (NKB-704) or a calendar re-sync (NKB-507), should queue their own messages on `JOBS` rather than do everything in one task: add a message type to `JobMessage` and handle it in `runJobMessages`.
 
 **Limits:** the free plan gives the account 10,000 queue operations a day, shared by both environments, and each task run uses about 3. A daily task costs almost nothing; a task on the 5-minute schedule costs about 860 a day in each environment. Messages are kept for 24 hours.
 
@@ -674,7 +684,7 @@ Using the user ID as the document ID means a user can have only one profile (FR-
 Members register and edit their details only through the Worker ([worker/src/members.ts](worker/src/members.ts)), which checks every field (FR-2.2), so the checks cannot be skipped by writing to Firestore directly:
 
 - **`POST /v1/registration`** takes `firstNames`, `surname`, `dateOfBirth` (`YYYY-MM-DD`), `stage` (`student` or `graduate`), `courseOrOccupation`, `graduationYear` and `photoPath`, all required, with `privacyConsent: true` (FR-2.7) and `constitutionVersionId`, the ID of the constitution version the member read and accepted (FR-6.8, NKB-303). It creates `members/{uid}` as `pending` with server times for `createdAt` and `updatedAt`, recording `privacyConsentAt` and the accepted `constitutionVersionId`, `constitutionVersion` and `constitutionAcceptedAt`. It answers `400` without either tick, and `409` if the member has already registered, if no constitution has been published yet, or if `constitutionVersionId` is not the current version, with `code: "constitution-changed"`, on which the form shows the new version to accept.
-- **`PATCH /v1/profile`** takes any of the same fields and changes only those, setting `updatedAt` (FR-2.4, FR-2.5). An empty body `{}` changes nothing but `updatedAt`, for a member confirming their details are still right. Pending and active members can edit; a rejected or deactivated member gets `403`, and a caller with no profile `404`. Once a registration or an edit that sends a `photoPath` is saved, the Worker deletes every other photo in the member's folder (`deleteOtherPhotos` in `photos.ts`, NKB-304): the one replaced, and any uploaded while choosing but never saved. Members edit on the **My profile** page (`/profile`).
+- **`PATCH /v1/profile`** takes any of the same fields and changes only those, setting `updatedAt` (FR-2.4, FR-2.5). An empty body `{}` changes nothing but `updatedAt`, as when a member saves the form without changing anything. Pending and active members can edit; a rejected or deactivated member gets `403`, and a caller with no profile `404`. Once a registration or an edit that sends a `photoPath` is saved, the Worker deletes every other photo in the member's folder (`deleteOtherPhotos` in `photos.ts`, NKB-304): the one replaced, and any uploaded while choosing but never saved. Members edit on the **My profile** page (`/profile`).
 
 Both refuse any other field, such as `status` or `createdAt`, with `400`. Text is trimmed and must be 1 to 100 characters; the date of birth must be a real date in the past, from 1900; the graduation year a whole number from 1990 to the current year + 8; and the photo one uploaded to the member's own folder. A refused request answers `400` with an `error` saying what to fix.
 

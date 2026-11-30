@@ -1,4 +1,5 @@
 import { environment } from '../environments/environment';
+import type { MemberAccess } from './core/membership';
 
 /** What a page not built yet will do, for its "Coming soon" page (ComingSoonPage). */
 export interface PlannedPage {
@@ -16,6 +17,11 @@ export interface NavPage {
   icon: string;
   /** Set while the page is still to be built: its address shows a "Coming soon" page. */
   planned?: PlannedPage;
+  /**
+   * A member page a pending member may open too (FR-2.9, NKB-306). Every other member page waits
+   * for approval, except Home, which is always open and says where the member stands.
+   */
+  openWhilePending?: boolean;
 }
 
 /** A group of pages, and the roles that see it. */
@@ -36,6 +42,31 @@ export const DEV_ACCOUNTS: NavPage = {
   icon: 'pi-wrench',
 };
 
+export const HOME = '/home';
+
+/** Whether the address is one of the member pages, the ones that wait for approval (NKB-306). */
+export function isMemberPage(link: string): boolean {
+  return NAV_GROUPS.some(
+    ({ roles, pages }) => roles === MEMBER_ROLES && pages.some((page) => page.link === link),
+  );
+}
+
+/**
+ * Whether a member with this access may open the page at link (NKB-306): every page for an
+ * approved member; Home and the openWhilePending pages for a pending one; Home only otherwise.
+ */
+export function memberMayOpen(access: MemberAccess, link: string): boolean {
+  if (access === 'all' || link === HOME) {
+    return true;
+  }
+  return (
+    access === 'waiting' &&
+    NAV_GROUPS.some(({ pages }) =>
+      pages.some((page) => page.link === link && page.openWhilePending),
+    )
+  );
+}
+
 /** The four sections FR-7 asks for, which say only "Coming soon" until each is built. */
 const COMING_SOON = 'This section of Nkabom is on its way.';
 
@@ -52,7 +83,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     roles: MEMBER_ROLES,
     pages: [
       { label: 'Home', link: '/home', icon: 'pi-home' },
-      { label: 'My profile', link: '/profile', icon: 'pi-user' },
+      { label: 'My profile', link: '/profile', icon: 'pi-user', openWhilePending: true },
       {
         label: 'Mentors',
         link: '/mentors',
@@ -73,7 +104,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
           stories: ['NKB-603', 'NKB-604', 'NKB-605', 'NKB-606', 'NKB-607'],
         },
       },
-      { label: 'Constitution', link: '/constitution', icon: 'pi-book' },
+      { label: 'Constitution', link: '/constitution', icon: 'pi-book', openWhilePending: true },
       {
         label: 'Opportunities',
         link: '/opportunities',

@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 
 import { Accounts } from './accounts';
 import { Api, ApiError } from './api';
+import { Membership } from './membership';
 
 /** A sign-in's limits, as GET /v1/me gives them (worker/src/sessions.ts). */
 export interface SessionInfo {
@@ -61,6 +62,7 @@ interface Stored extends SessionInfo {
 export class Session {
   private readonly accounts = inject(Accounts);
   private readonly api = inject(Api);
+  private readonly membership = inject(Membership);
   private readonly router = inject(Router);
 
   /** Set when a session has just expired, for the login page to say so. */
@@ -107,7 +109,7 @@ export class Session {
     const me = await this.api.get<Me>('/v1/me');
     this.uid = me.uid;
     this.signedIn.set(true);
-    this.role.set(me.role);
+    this.setRole(me.uid, me.role);
     this.lastPing = Date.now();
     this.save({ ...me.session, lastActivity: Date.now() });
     this.watch();
@@ -181,6 +183,20 @@ export class Session {
     this.uid = null;
     this.signedIn.set(false);
     this.role.set(null);
+    this.membership.reset();
+  }
+
+  /**
+   * The role the Worker gave. A member's profile is then watched (NKB-306), which decides the
+   * pages they may open; an admin has none to watch.
+   */
+  private setRole(uid: string, role: string): void {
+    this.role.set(role);
+    if (role === 'member') {
+      void this.membership.watch(uid);
+    } else {
+      this.membership.reset();
+    }
   }
 
   private recordActivity(): void {
@@ -223,8 +239,8 @@ export class Session {
   private async callWorker(): Promise<void> {
     this.lastPing = Date.now();
     try {
-      const { role, session } = await this.api.get<Me>('/v1/me');
-      this.role.set(role);
+      const { uid, role, session } = await this.api.get<Me>('/v1/me');
+      this.setRole(uid, role);
       const stored = this.load();
       if (stored) {
         this.save({ ...session, lastActivity: stored.lastActivity });

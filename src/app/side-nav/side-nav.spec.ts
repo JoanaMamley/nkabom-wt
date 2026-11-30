@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
+import { Membership } from '../core/membership';
 import { Session } from '../core/session';
 import { Theme } from '../core/theme';
 import { environment } from '../../environments/environment';
@@ -10,15 +11,18 @@ import { SideNav } from './side-nav';
 
 describe('SideNav (NKB-214)', () => {
   const session = { role: signal<string | null>(null), logOut: vi.fn() };
+  const access = signal<string | null>('all');
   let navigate: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
     session.logOut.mockReset().mockResolvedValue(undefined);
+    access.set('all');
     TestBed.configureTestingModule({
       imports: [SideNav],
       providers: [
         provideRouter([]),
         { provide: Session, useValue: session },
+        { provide: Membership, useValue: { access } },
         { provide: Theme, useValue: { mode: signal('light'), toggle: vi.fn() } },
       ],
     });
@@ -61,6 +65,45 @@ describe('SideNav (NKB-214)', () => {
       '/giving-back',
     ]);
     expect(headings).toEqual([]);
+  });
+
+  describe('for a member not yet approved (NKB-306)', () => {
+    it('lists Home, My profile and the constitution while pending', async () => {
+      access.set('waiting');
+      const { links } = await render('member');
+
+      expect(links.map(([, link]) => link)).toEqual(['/home', '/profile', '/constitution']);
+    });
+
+    it('lists only Home for a rejected, deactivated or unregistered member', async () => {
+      access.set('home');
+      const { links } = await render('member');
+
+      expect(links.map(([, link]) => link)).toEqual(['/home']);
+    });
+
+    it('lists only Home until the profile is known', async () => {
+      access.set(null);
+      const { links } = await render('member');
+
+      expect(links.map(([, link]) => link)).toEqual(['/home']);
+    });
+
+    it('lists every page the moment the member is approved', async () => {
+      access.set('waiting');
+      const { fixture, element } = await render('member');
+      access.set('all');
+      await fixture.whenStable();
+
+      expect(element.querySelectorAll('nav a')).toHaveLength(9);
+    });
+
+    it('never limits an admin', async () => {
+      access.set(null);
+      const { links } = await render('admin');
+
+      expect(links).toEqual(linksOf('Member', 'Admin'));
+    });
   });
 
   it('lists the member and admin pages for an admin, under headings', async () => {

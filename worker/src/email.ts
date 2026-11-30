@@ -9,7 +9,7 @@ import type { Env } from './env';
 /**
  * Google allows a personal Gmail account about 500 emails a day, counted over a rolling 24 hours
  * (support.google.com/mail/answer/22839), and staging and production share the one account.
- * Large sends, such as the yearly profile reminder (FR-2.5, NKB-308), send at most this many a
+ * Large sends, such as telling every member of a new constitution (FR-6.7, NKB-704), send at most this many a
  * day, leaving room for approvals, invites and alerts.
  */
 export const BULK_EMAILS_PER_DAY = 100;

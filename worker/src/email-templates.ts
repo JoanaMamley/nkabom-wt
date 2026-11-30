@@ -114,16 +114,6 @@ export const EMAIL_TEMPLATES = {
     ],
   }),
 
-  /** FR-2.5: the yearly request to confirm or update profile details. */
-  profileReminder: (data: { firstName: string; profileUrl: string }) => ({
-    subject: 'Are your Nkabom details up to date?',
-    greeting: `Hello ${data.firstName},`,
-    paragraphs: [
-      'Once a year we ask members to check their details. Please confirm they are still correct, or update them.',
-    ],
-    action: { label: 'Check my details', url: data.profileUrl },
-  }),
-
   /** FR-2.10: an admin alert for a new registration. Name only (FR-4.13). */
   newRegistration: (data: { adminName: string; memberName: string; pendingUrl: string }) => ({
     subject: 'New registration to review',

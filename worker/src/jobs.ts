@@ -14,7 +14,7 @@ export { continueTask, type JobMessage, type Task } from './tasks';
 
 /**
  * The tasks each trigger runs. Cron times are UTC, which is also Ghana time. Each cron must match
- * the triggers in wrangler.jsonc. Daily tasks (backups, NKB-308, NKB-512, NKB-707) go in
+ * the triggers in wrangler.jsonc. Daily tasks (backups, NKB-512, NKB-707) go in
  * daily; frequent is for checks that cannot wait a day, and each run of each task costs 3 of the
  * account's 10,000 queue operations a day, about 860 a day per frequent task in each environment.
  */

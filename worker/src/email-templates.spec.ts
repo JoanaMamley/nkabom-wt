@@ -22,14 +22,14 @@ describe('renderEmail', () => {
   });
 
   it('shows the link as a button in the HTML version', () => {
-    const { html } = renderEmail('profileReminder', {
+    const { html } = renderEmail('registrationApproved', {
       firstName: 'Ama',
-      profileUrl: 'https://nkabom.example/profile',
+      appUrl: 'https://nkabom.example/login',
     });
 
     expect(html).toMatch(/^<!doctype html>/);
-    expect(html).toContain('<a href="https://nkabom.example/profile"');
-    expect(html).toContain('Check my details</a>');
+    expect(html).toContain('<a href="https://nkabom.example/login"');
+    expect(html).toContain('Open Nkabom</a>');
   });
 
   it('escapes what people typed, so a name or reason cannot inject HTML', () => {
