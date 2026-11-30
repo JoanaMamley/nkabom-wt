@@ -13,7 +13,7 @@ import {
   MIN_GRADUATION_YEAR,
   STAGES,
 } from './model';
-import { photoExists, photoOwner } from './photos';
+import { deleteOtherPhotos, photoExists, photoOwner } from './photos';
 import type { Account } from './users';
 
 // Member profiles (FR-2.1). Members write their profile only through these endpoints, never
@@ -88,6 +88,8 @@ export async function register(request: Request, env: Env, account: Account): Pr
     // A pending member is not listed, so this only removes an entry left over from before.
     syncDirectory(tx, account.uid, created as unknown as MemberProfile, listed);
   });
+  // Any other photos the member uploaded while choosing (NKB-304).
+  await deleteOtherPhotos(env, account.uid, details.photoPath!);
 
   return json({ status: 'pending' }, 201);
 }
@@ -95,7 +97,9 @@ export async function register(request: Request, env: Env, account: Account): Pr
 /**
  * PATCH /v1/profile with any of the detail fields: changes the caller's own details (FR-2.4). An
  * empty body changes nothing but still sets the last-updated time, so members can confirm their
- * details are still right (FR-2.5).
+ * details are still right (FR-2.5). A new photo replaces the old one: once the change is saved,
+ * the member's other photos are deleted (NKB-304), so replaced and abandoned uploads do not use up
+ * the PHOTOS namespace.
  */
 export async function editProfile(request: Request, env: Env, account: Account): Promise<Response> {
   const changes = await checkDetails(env, account.uid, await readJson(request), false);
@@ -110,6 +114,12 @@ export async function editProfile(request: Request, env: Env, account: Account):
     }
     changeProfile(tx, account.uid, profile, listed, changes);
   });
+
+  // After the commit, so a failed save never loses the photo the profile still names. Only when a
+  // photo is sent, as only then can there be new ones to clear.
+  if (changes.photoPath) {
+    await deleteOtherPhotos(env, account.uid, changes.photoPath);
+  }
 
   return new Response(null, { status: 204 });
 }

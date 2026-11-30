@@ -64,9 +64,23 @@ export interface Registration extends MemberDetails {
 /** The code the Worker refuses a registration with when a newer constitution has been published. */
 export const CONSTITUTION_CHANGED = 'constitution-changed';
 
-/** The member's own profile as Firestore holds it (MemberProfile in worker/src/model.ts). */
+export type MemberStatus = 'pending' | 'active' | 'rejected' | 'deactivated';
+
+/** FR-2.4: the statuses whose details the member can change, as the Worker allows. */
+export const EDITABLE_STATUSES: readonly MemberStatus[] = ['pending', 'active'];
+
+/** The member's own profile (MemberProfile in worker/src/model.ts), with its times as Dates. */
 export interface MemberRecord extends MemberDetails {
-  status: 'pending' | 'active' | 'rejected' | 'deactivated';
+  status: MemberStatus;
+  /** Registration date. */
+  createdAt: Date;
+  /** Last updated (FR-2.5). */
+  updatedAt: Date;
+}
+
+/** A Firestore Timestamp, as the app's reads give it. */
+interface Timestamp {
+  toDate(): Date;
 }
 
 /** What POST /v1/photos/upload-url answers. */
@@ -92,7 +106,22 @@ export class MyProfile {
       import('./firestore'),
     ]);
     const snapshot = await getDoc(doc(firestore, 'members', uid));
-    return snapshot.exists() ? (snapshot.data() as MemberRecord) : null;
+    return snapshot.exists() ? toMemberRecord(snapshot.data()) : null;
+  }
+
+  /**
+   * Changes the member's own details (FR-2.4, NKB-304): only the fields given. With none, the
+   * details stay as they are but the last-updated time moves on, confirming they are still right
+   * (FR-2.5).
+   */
+  async edit(changes: Partial<MemberDetails>): Promise<void> {
+    await this.api.patch('/v1/profile', changes);
+  }
+
+  /** A short-lived link for showing the member's own photo (NKB-115). */
+  async photoUrl(path: string): Promise<string> {
+    const { url } = await this.api.post<{ url: string }>('/v1/photos/download-url', { path });
+    return url;
   }
 
   /** Sends the registration form, which makes the member pending (FR-2.9). */
@@ -133,4 +162,13 @@ export class MyProfile {
     }
     return path;
   }
+}
+
+/** members/{uid} as Firestore gives it, with its times as Dates. */
+export function toMemberRecord(data: Record<string, unknown>): MemberRecord {
+  return {
+    ...(data as unknown as MemberRecord),
+    createdAt: (data['createdAt'] as Timestamp).toDate(),
+    updatedAt: (data['updatedAt'] as Timestamp).toDate(),
+  };
 }

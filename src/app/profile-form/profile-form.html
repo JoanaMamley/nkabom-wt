@@ -145,108 +145,111 @@
         {{ message }}
       } @else if (photoMissing()) {
         Choose a photo of yourself.
-      } @else if (photoPath()) {
-        Photo uploaded.
+      } @else if (photoIsNew()) {
+        {{ editing() ? 'New photo uploaded. Save to keep it.' : 'Photo uploaded.' }}
       } @else {
         JPG, PNG or WebP, up to 15 MB. Other members see it in the mentor directory.
       }
     </p>
   </div>
 
-  <!-- FR-2.7: consent, with the privacy notice in a new tab so the form is kept. -->
-  <div class="reg-field">
-    <div class="tick">
-      <p-checkbox
-        inputId="privacy-consent"
-        formControlName="privacyConsent"
-        [binary]="true"
-        [invalid]="invalid('privacyConsent')"
-        [ariaLabelledBy]="'privacy-consent-label'"
-      />
-      <label id="privacy-consent-label" for="privacy-consent">
-        I agree to Nkabom keeping and using my details as the
-        <a routerLink="/privacy" target="_blank" rel="noopener">privacy notice</a>
-        (opens in a new tab) explains.
-      </label>
+  <!-- At registration only: consent and the constitution were given then (NKB-303). -->
+  @if (!editing()) {
+    <!-- FR-2.7: consent, with the privacy notice in a new tab so the form is kept. -->
+    <div class="reg-field">
+      <div class="tick">
+        <p-checkbox
+          inputId="privacy-consent"
+          formControlName="privacyConsent"
+          [binary]="true"
+          [invalid]="invalid('privacyConsent')"
+          [ariaLabelledBy]="'privacy-consent-label'"
+        />
+        <label id="privacy-consent-label" for="privacy-consent">
+          I agree to Nkabom keeping and using my details as the
+          <a routerLink="/privacy" target="_blank" rel="noopener">privacy notice</a>
+          (opens in a new tab) explains.
+        </label>
+      </div>
+      <p class="hint" [class.field-error]="invalid('privacyConsent')">
+        @if (invalid('privacyConsent')) {
+          Tick to agree to the privacy notice: you cannot register without it.
+        } @else {
+          Other members see your name, photo, course or occupation and graduation year in the mentor
+          directory. The executives see your birthday, without the year.
+        }
+      </p>
     </div>
-    <p class="hint" [class.field-error]="invalid('privacyConsent')">
-      @if (invalid('privacyConsent')) {
-        Tick to agree to the privacy notice: you cannot register without it.
-      } @else {
-        Other members see your name, photo, course or occupation and graduation year in the mentor
-        directory. The executives see your birthday, without the year.
-      }
-    </p>
-  </div>
 
-  <!-- FR-6.8: the current constitution, read in a dialog, and its acceptance. -->
-  <div class="reg-field">
-    @switch (constitutionState()) {
-      @case ('loading') {
-        <p class="hint">Loading the constitution…</p>
-      }
-      @case ('error') {
-        <p class="field-error" role="alert">
-          The constitution could not be loaded, and you need to read it to register.
-          <button type="button" class="link" (click)="loadConstitution()">Try again</button>
-        </p>
-      }
-      @case ('none') {
-        <p class="form-error" role="alert">
-          Registration opens once the constitution has been published, as you need to read and
-          accept it. Please come back later.
-        </p>
-      }
-      @case ('ready') {
-        @if (constitutionVersion(); as version) {
-          <button
-            pButton
-            type="button"
-            [outlined]="true"
-            class="read-constitution"
-            (click)="constitutionOpen.set(true)"
-          >
-            <span pButtonLabel>Read the constitution</span>
-          </button>
-          <div class="tick">
-            <p-checkbox
-              inputId="constitution-accepted"
-              formControlName="constitutionAccepted"
-              [binary]="true"
-              [invalid]="invalid('constitutionAccepted')"
-              [ariaLabelledBy]="'constitution-accepted-label'"
-            />
-            <label id="constitution-accepted-label" for="constitution-accepted">
-              I have read and agree to the constitution (version {{ version.version }}).
-            </label>
-          </div>
-          @if (invalid('constitutionAccepted')) {
-            <p class="field-error">
-              Read the constitution and tick to agree: you cannot register without it.
-            </p>
+    <!-- FR-6.8: the current constitution, read in a dialog, and its acceptance. -->
+    <div class="reg-field">
+      @switch (constitutionState()) {
+        @case ('loading') {
+          <p class="hint">Loading the constitution…</p>
+        }
+        @case ('error') {
+          <p class="field-error" role="alert">
+            The constitution could not be loaded, and you need to read it to register.
+            <button type="button" class="link" (click)="loadConstitution()">Try again</button>
+          </p>
+        }
+        @case ('none') {
+          <p class="form-error" role="alert">
+            Registration opens once the constitution has been published, as you need to read and
+            accept it. Please come back later.
+          </p>
+        }
+        @case ('ready') {
+          @if (constitutionVersion(); as version) {
+            <button
+              pButton
+              type="button"
+              [outlined]="true"
+              class="read-constitution"
+              (click)="constitutionOpen.set(true)"
+            >
+              <span pButtonLabel>Read the constitution</span>
+            </button>
+            <div class="tick">
+              <p-checkbox
+                inputId="constitution-accepted"
+                formControlName="constitutionAccepted"
+                [binary]="true"
+                [invalid]="invalid('constitutionAccepted')"
+                [ariaLabelledBy]="'constitution-accepted-label'"
+              />
+              <label id="constitution-accepted-label" for="constitution-accepted">
+                I have read and agree to the constitution (version {{ version.version }}).
+              </label>
+            </div>
+            @if (invalid('constitutionAccepted')) {
+              <p class="field-error">
+                Read the constitution and tick to agree: you cannot register without it.
+              </p>
+            }
+
+            <p-dialog
+              [header]="'Constitution, version ' + version.version"
+              [(visible)]="constitutionOpen"
+              [modal]="true"
+              [dismissableMask]="true"
+              [draggable]="false"
+              [style]="{ width: '60rem' }"
+              [breakpoints]="{ '48rem': '100vw' }"
+              [contentStyle]="{ 'padding-top': '0.25rem' }"
+            >
+              <app-constitution-reader [text]="version.text" [printable]="false" />
+              <ng-template #footer>
+                <button pButton type="button" (click)="constitutionOpen.set(false)">
+                  <span pButtonLabel>Close</span>
+                </button>
+              </ng-template>
+            </p-dialog>
           }
-
-          <p-dialog
-            [header]="'Constitution, version ' + version.version"
-            [(visible)]="constitutionOpen"
-            [modal]="true"
-            [dismissableMask]="true"
-            [draggable]="false"
-            [style]="{ width: '60rem' }"
-            [breakpoints]="{ '48rem': '100vw' }"
-            [contentStyle]="{ 'padding-top': '0.25rem' }"
-          >
-            <app-constitution-reader [text]="version.text" [printable]="false" />
-            <ng-template #footer>
-              <button pButton type="button" (click)="constitutionOpen.set(false)">
-                <span pButtonLabel>Close</span>
-              </button>
-            </ng-template>
-          </p-dialog>
         }
       }
-    }
-  </div>
+    </div>
+  }
 
   @if (error(); as message) {
     <p class="form-error" role="alert">{{ message }}</p>
@@ -256,10 +259,28 @@
     <button
       pButton
       type="submit"
-      [disabled]="busy() || photoUploading() || constitutionState() !== 'ready'"
+      [disabled]="busy() || photoUploading() || (!editing() && constitutionState() !== 'ready')"
       [fluid]="true"
     >
-      <span pButtonLabel>{{ busy() ? 'Sending…' : 'Send registration' }}</span>
+      <span pButtonLabel>
+        @if (editing()) {
+          {{ busy() ? 'Saving…' : 'Save changes' }}
+        } @else {
+          {{ busy() ? 'Sending…' : 'Send registration' }}
+        }
+      </span>
     </button>
+    @if (editing()) {
+      <button
+        pButton
+        type="button"
+        [outlined]="true"
+        [disabled]="busy()"
+        [fluid]="true"
+        (click)="cancelled.emit()"
+      >
+        <span pButtonLabel>Cancel</span>
+      </button>
+    }
   </div>
 </form>

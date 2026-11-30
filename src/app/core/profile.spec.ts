@@ -4,10 +4,10 @@ import { Api, ApiError } from './api';
 import { FIRESTORE_LOADER } from './firebase';
 import { UNREACHABLE } from './messages';
 import { PhotoResizer } from './photo-resize';
-import { MyProfile } from './profile';
+import { MyProfile, toMemberRecord } from './profile';
 
 describe('MyProfile (NKB-301)', () => {
-  const api = { post: vi.fn() };
+  const api = { post: vi.fn(), patch: vi.fn() };
   const fetchMock = vi.fn();
   const original = new File(['a much larger photo'], 'me.png', { type: 'image/png' });
   const photo = new File(['photo'], 'me.jpg', { type: 'image/jpeg' });
@@ -87,5 +87,41 @@ describe('MyProfile (NKB-301)', () => {
     await TestBed.inject(MyProfile).register(details);
 
     expect(api.post).toHaveBeenCalledWith('/v1/registration', details);
+  });
+
+  it('sends edits to the Worker, only the fields given (NKB-304)', async () => {
+    await TestBed.inject(MyProfile).edit({ surname: 'Owusu' });
+    await TestBed.inject(MyProfile).edit({});
+
+    expect(api.patch).toHaveBeenCalledWith('/v1/profile', { surname: 'Owusu' });
+    expect(api.patch).toHaveBeenCalledWith('/v1/profile', {});
+  });
+
+  it('asks the Worker for a link to show the photo', async () => {
+    api.post.mockResolvedValue({ url: 'https://worker.test/photos/ama/1.jpg?sig=x' });
+
+    expect(await TestBed.inject(MyProfile).photoUrl('photos/ama/1.jpg')).toBe(
+      'https://worker.test/photos/ama/1.jpg?sig=x',
+    );
+    expect(api.post).toHaveBeenCalledWith('/v1/photos/download-url', {
+      path: 'photos/ama/1.jpg',
+    });
+  });
+
+  it('reads the profile with its times as dates', () => {
+    const at = new Date('2026-11-20T10:00:00Z');
+    const record = toMemberRecord({
+      firstNames: 'Ama',
+      status: 'active',
+      createdAt: { toDate: () => at },
+      updatedAt: { toDate: () => at },
+    });
+
+    expect(record).toMatchObject({
+      firstNames: 'Ama',
+      status: 'active',
+      createdAt: at,
+      updatedAt: at,
+    });
   });
 });

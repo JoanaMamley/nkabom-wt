@@ -4,9 +4,9 @@ import { provideRouter } from '@angular/router';
 import { ApiError } from '../core/api';
 import { Constitution } from '../core/constitution';
 import { UnreadablePhotoError } from '../core/photo-resize';
-import { MAX_CHOSEN_PHOTO_BYTES, MyProfile } from '../core/profile';
+import { MAX_CHOSEN_PHOTO_BYTES, type MemberRecord, MyProfile } from '../core/profile';
 import { isoDate } from '../core/dates';
-import { RegistrationForm } from './registration-form';
+import { ProfileForm } from './profile-form';
 
 /** The parts of the form the tests reach into: PrimeNG's date picker and lists are set directly. */
 interface FormInternals {
@@ -14,8 +14,8 @@ interface FormInternals {
   uploadPhoto(event: { files: File[] }): Promise<void>;
 }
 
-describe('RegistrationForm (NKB-301)', () => {
-  const profile = { register: vi.fn(), uploadPhoto: vi.fn() };
+describe('ProfileForm (NKB-301)', () => {
+  const profile = { register: vi.fn(), edit: vi.fn(), uploadPhoto: vi.fn() };
   const version = (id: string, number: string) => ({
     id,
     version: number,
@@ -34,12 +34,15 @@ describe('RegistrationForm (NKB-301)', () => {
 
   beforeEach(() => {
     profile.register.mockReset().mockResolvedValue(undefined);
+    profile.edit.mockReset().mockResolvedValue(undefined);
     profile.uploadPhoto.mockReset().mockResolvedValue('photos/ama/1234.jpg');
+    constitution.loadIndex.mockClear();
+    constitution.loadVersion.mockClear();
     publishedVersion('v2', '2.0');
     URL.createObjectURL = vi.fn(() => 'blob:photo');
     URL.revokeObjectURL = vi.fn();
     TestBed.configureTestingModule({
-      imports: [RegistrationForm],
+      imports: [ProfileForm],
       providers: [
         provideRouter([]),
         { provide: MyProfile, useValue: profile },
@@ -48,8 +51,10 @@ describe('RegistrationForm (NKB-301)', () => {
     });
   });
 
-  async function render() {
-    const fixture = TestBed.createComponent(RegistrationForm);
+  async function render(member: MemberRecord | null = null, photoUrl: string | null = null) {
+    const fixture = TestBed.createComponent(ProfileForm);
+    fixture.componentRef.setInput('member', member);
+    fixture.componentRef.setInput('photoUrl', photoUrl);
     await fixture.whenStable();
     const page = fixture.nativeElement as HTMLElement;
     const internals = fixture.componentInstance as unknown as FormInternals;
@@ -85,7 +90,11 @@ describe('RegistrationForm (NKB-301)', () => {
       await fixture.whenStable();
     };
     const text = () => page.textContent!.replace(/\s+/g, ' ');
-    return { fixture, page, set, send, fillIn, text, registered, internals };
+    const saved = vi.fn();
+    const cancelled = vi.fn();
+    fixture.componentInstance.saved.subscribe(saved);
+    fixture.componentInstance.cancelled.subscribe(cancelled);
+    return { fixture, page, set, send, fillIn, text, registered, saved, cancelled, internals };
   }
 
   it('asks for every field beside it when sent empty, and sends nothing (FR-2.2)', async () => {
@@ -292,6 +301,115 @@ describe('RegistrationForm (NKB-301)', () => {
     await fillIn();
 
     expect(text()).toContain('This photo could not be opened. Try another one.');
+  });
+
+  describe('editing a profile (NKB-304)', () => {
+    const member: MemberRecord = {
+      firstNames: 'Ama Serwaa',
+      surname: 'Mensah',
+      dateOfBirth: '1998-03-01',
+      stage: 'graduate',
+      courseOrOccupation: 'Civil engineer',
+      graduationYear: 2020,
+      photoPath: 'photos/ama/old.jpg',
+      status: 'active',
+      createdAt: new Date(2026, 0, 1),
+      updatedAt: new Date(2026, 0, 1),
+    };
+    const editing = () => render(member, 'https://worker.test/photos/ama/old.jpg?sig=x');
+
+    it('starts with the saved details and photo, without the ticks or the constitution', async () => {
+      const { page, text } = await editing();
+
+      expect(page.querySelector<HTMLInputElement>('#first-names')!.value).toBe('Ama Serwaa');
+      expect(page.querySelector<HTMLInputElement>('#course-or-occupation')!.value).toBe(
+        'Civil engineer',
+      );
+      expect(page.querySelector<HTMLImageElement>('.photo-preview')!.src).toBe(
+        'https://worker.test/photos/ama/old.jpg?sig=x',
+      );
+      expect(page.querySelector('#privacy-consent')).toBeNull();
+      expect(text()).not.toContain('constitution');
+      expect(text()).not.toContain('Photo uploaded');
+      expect(constitution.loadIndex).not.toHaveBeenCalled();
+      expect(text()).toContain('Save changes');
+    });
+
+    it('sends only the fields that changed, trimmed', async () => {
+      const { page, fixture, send, saved } = await editing();
+      const input = page.querySelector<HTMLInputElement>('#surname')!;
+      input.value = ' Owusu ';
+      input.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+      await send();
+
+      expect(profile.edit).toHaveBeenCalledWith({ surname: 'Owusu' });
+      expect(profile.register).not.toHaveBeenCalled();
+      expect(saved).toHaveBeenCalledOnce();
+    });
+
+    it('sends a new photo once it has uploaded', async () => {
+      const { internals, fixture, send, text } = await editing();
+      await internals.uploadPhoto({
+        files: [new File(['photo'], 'new.jpg', { type: 'image/jpeg' })],
+      });
+      await fixture.whenStable();
+      expect(text()).toContain('New photo uploaded. Save to keep it.');
+      await send();
+
+      expect(profile.edit).toHaveBeenCalledWith({ photoPath: 'photos/ama/1234.jpg' });
+    });
+
+    it('keeps the saved photo when a new one fails to upload', async () => {
+      profile.uploadPhoto.mockRejectedValue(new ApiError(400, 'Photos must be 5 MB or smaller'));
+      const { internals, fixture, send, page } = await editing();
+      await internals.uploadPhoto({
+        files: [new File(['photo'], 'new.jpg', { type: 'image/jpeg' })],
+      });
+      await fixture.whenStable();
+
+      expect(page.querySelector<HTMLImageElement>('.photo-preview')!.src).toContain('old.jpg');
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:photo');
+      await send();
+      expect(profile.edit).toHaveBeenCalledWith({});
+    });
+
+    it('saves with nothing changed, which confirms the details (FR-2.5)', async () => {
+      const { send, saved } = await editing();
+      await send();
+
+      expect(profile.edit).toHaveBeenCalledWith({});
+      expect(saved).toHaveBeenCalledOnce();
+    });
+
+    it('checks each field as at registration (FR-2.2)', async () => {
+      const { page, fixture, send, text } = await editing();
+      const input = page.querySelector<HTMLInputElement>('#first-names')!;
+      input.value = '  ';
+      input.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+      await send();
+
+      expect(text()).toContain('Enter your first name or names.');
+      expect(profile.edit).not.toHaveBeenCalled();
+    });
+
+    it('shows why the Worker refused, and stays on the form', async () => {
+      profile.edit.mockRejectedValue(new ApiError(403, 'Your profile cannot be changed'));
+      const { send, text, saved } = await editing();
+      await send();
+
+      expect(text()).toContain('Your profile cannot be changed');
+      expect(saved).not.toHaveBeenCalled();
+    });
+
+    it('can be left without saving', async () => {
+      const { page, cancelled } = await editing();
+      [...page.querySelectorAll('button')].find((b) => b.textContent?.includes('Cancel'))!.click();
+
+      expect(cancelled).toHaveBeenCalledOnce();
+      expect(profile.edit).not.toHaveBeenCalled();
+    });
   });
 });
 

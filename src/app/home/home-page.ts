@@ -6,7 +6,7 @@ import { Api } from '../core/api';
 import { UNREACHABLE } from '../core/messages';
 import { MyProfile } from '../core/profile';
 import { type Me, Session } from '../core/session';
-import { RegistrationForm } from '../registration/registration-form';
+import { ProfileForm } from '../profile-form/profile-form';
 
 /**
  * - loading: until the role and, for a member, the profile are known.
@@ -24,7 +24,7 @@ type State = 'loading' | 'register' | 'pending' | 'ready' | 'error';
  */
 @Component({
   selector: 'app-home-page',
-  imports: [RegistrationForm, RouterLink],
+  imports: [ProfileForm, RouterLink],
   templateUrl: './home-page.html',
 })
 export class HomePage implements OnInit {
@@ -39,6 +39,8 @@ export class HomePage implements OnInit {
   protected readonly email = signal<string | null>(null);
   /** Whether to offer managing admins (FR-1.6, FR-1.7), which only a Primary Admin can. */
   protected readonly primaryAdmin = signal(false);
+  /** An approved member's first names, to greet them (NKB-304). */
+  protected readonly firstNames = signal<string | null>(null);
   protected readonly unreachable = UNREACHABLE;
 
   ngOnInit(): void {
@@ -59,6 +61,7 @@ export class HomePage implements OnInit {
         return;
       }
       const profile = await this.profile.load(me.uid);
+      this.firstNames.set(profile?.firstNames ?? null);
       this.state.set(!profile ? 'register' : profile.status === 'pending' ? 'pending' : 'ready');
     } catch {
       // A 401 has logged out already; otherwise offline, or the Worker or Firestore failing.

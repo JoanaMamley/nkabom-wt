@@ -64,7 +64,7 @@ describe('HomePage', () => {
     expect(page.querySelector('h1')?.textContent).toContain('Complete your registration');
     const [form] = await fixture.getDeferBlocks();
     await form.render(DeferBlockState.Complete);
-    expect(page.querySelector('app-registration-form form')).not.toBeNull();
+    expect(page.querySelector('app-profile-form form')).not.toBeNull();
   });
 
   it('tells a pending member their registration awaits approval (FR-2.9)', async () => {
@@ -73,14 +73,23 @@ describe('HomePage', () => {
     const page = await render();
 
     expect(page.textContent).toContain('waiting for an admin to approve it');
-    expect(page.querySelector('app-registration-form')).toBeNull();
+    expect(page.querySelector('app-profile-form')).toBeNull();
+  });
+
+  it('greets an approved member by name, with a link to their details (NKB-304)', async () => {
+    api.get.mockResolvedValue({ uid: 'ama', role: 'member' });
+    profile.load.mockResolvedValue({ status: 'active', firstNames: 'Ama Serwaa' });
+    const page = await render();
+
+    expect(page.querySelector('h1')?.textContent).toContain('Welcome, Ama Serwaa');
+    expect(page.querySelector('a[href="/profile"]')).not.toBeNull();
   });
 
   it('never gives an admin the form, as admins have no profile', async () => {
     for (const role of ['admin', 'primaryAdmin']) {
       api.get.mockResolvedValue({ uid: 'efua', role });
       const page = await render();
-      expect(page.querySelector('app-registration-form')).toBeNull();
+      expect(page.querySelector('app-profile-form')).toBeNull();
     }
     expect(profile.load).not.toHaveBeenCalled();
   });

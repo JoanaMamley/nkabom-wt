@@ -25,7 +25,7 @@
       <!-- Loaded only here, so its date picker, list and photo upload never add to the app's first
       download. -->
       @defer {
-        <app-registration-form (registered)="registered()" />
+        <app-profile-form (registered)="registered()" />
       } @loading (minimum 300ms) {
         <p>Loading the form…</p>
       } @error {
@@ -46,7 +46,12 @@
   }
   @case ('ready') {
     <section class="page">
-      <h1>Welcome to Nkabom</h1>
+      @if (firstNames(); as name) {
+        <h1>Welcome, {{ name }}</h1>
+        <p><a routerLink="/profile">See or update your details</a></p>
+      } @else {
+        <h1>Welcome to Nkabom</h1>
+      }
       @if (email(); as address) {
         <p>
           You are logged in as <strong>{{ address }}</strong
