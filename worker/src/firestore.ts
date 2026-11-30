@@ -54,6 +54,55 @@ export async function findDocuments(
   );
 }
 
+/** Firestore's limit on the values in one IN filter. */
+export const MAX_IN_VALUES = 30;
+
+/**
+ * The documents in a collection whose field equals any of values, keyed by document ID: one
+ * query per MAX_IN_VALUES values rather than one per value, so a long list stays within the
+ * Worker's limit on outgoing requests.
+ */
+export async function findDocumentsIn(
+  env: Env,
+  collection: string,
+  field: string,
+  values: readonly unknown[],
+): Promise<Map<string, Fields>> {
+  const unique = [...new Set(values)];
+  const chunks = Array.from({ length: Math.ceil(unique.length / MAX_IN_VALUES) }, (_, i) =>
+    unique.slice(i * MAX_IN_VALUES, (i + 1) * MAX_IN_VALUES),
+  );
+  const pages = await Promise.all(
+    chunks.map(
+      async (chunk) =>
+        (await post(env, 'runQuery', `query of ${collection}`, {
+          structuredQuery: {
+            from: [{ collectionId: collection }],
+            where: {
+              fieldFilter: {
+                field: { fieldPath: field },
+                op: 'IN',
+                value: { arrayValue: { values: chunk.map(encodeValue) } },
+              },
+            },
+          },
+        })) as { document?: { name: string; fields?: Record<string, FirestoreValue> } }[],
+    ),
+  );
+  return new Map(
+    pages
+      .flat()
+      .flatMap(({ document }) =>
+        document ? [[document.name.split('/').pop()!, decodeFields(document.fields ?? {})]] : [],
+      ),
+  );
+}
+
+/** Several documents in one request, in the order given, null for a missing one. */
+export function getDocuments(env: Env, paths: string[]): Promise<(Fields | null)[]> {
+  return batchGet(env, paths);
+}
+
 /**
  * A document as the REST API gives it: its path, such as members/ama, and its fields still in
  * Firestore's typed form. Backups keep this form, so a restore writes back exactly what was read,
@@ -182,20 +231,31 @@ export class Transaction extends WriteBatch {
   }
 
   /** The documents as they are now, in the order given, null for a missing one. */
-  async getAll(...paths: string[]): Promise<(Fields | null)[]> {
-    const results = (await post(this.env, 'batchGet', `read of ${paths.join(', ')}`, {
-      documents: paths.map((path) => documentName(this.env, path)),
-      transaction: this.id,
-    })) as { found?: { name: string; fields?: Record<string, FirestoreValue> } }[];
-    // batchGet may answer in any order.
-    const documents = new Map(
-      results.flatMap(({ found }) => (found ? [[found.name, found.fields ?? {}] as const] : [])),
-    );
-    return paths.map((path) => {
-      const fields = documents.get(documentName(this.env, path));
-      return fields ? decodeFields(fields) : null;
-    });
+  getAll(...paths: string[]): Promise<(Fields | null)[]> {
+    return batchGet(this.env, paths, this.id);
   }
+}
+
+async function batchGet(
+  env: Env,
+  paths: string[],
+  transaction?: string,
+): Promise<(Fields | null)[]> {
+  if (paths.length === 0) {
+    return [];
+  }
+  const results = (await post(env, 'batchGet', `read of ${paths.join(', ')}`, {
+    documents: paths.map((path) => documentName(env, path)),
+    ...(transaction && { transaction }),
+  })) as { found?: { name: string; fields?: Record<string, FirestoreValue> } }[];
+  // batchGet may answer in any order.
+  const documents = new Map(
+    results.flatMap(({ found }) => (found ? [[found.name, found.fields ?? {}] as const] : [])),
+  );
+  return paths.map((path) => {
+    const fields = documents.get(documentName(env, path));
+    return fields ? decodeFields(fields) : null;
+  });
 }
 
 export async function commit(env: Env, batch: WriteBatch, transaction?: string): Promise<void> {

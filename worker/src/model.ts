@@ -113,6 +113,12 @@ export interface MemberProfile {
   constitutionVersionId?: string;
   constitutionVersion?: string;
   constitutionAcceptedAt?: Date;
+  /**
+   * When an admin approved or rejected the registration (FR-2.9, NKB-307). The retention job
+   * (NKB-707) deletes rejected registrations a set time after rejectedAt.
+   */
+  approvedAt?: Date;
+  rejectedAt?: Date;
   /** Registration date (FR-3.2). */
   createdAt: Date;
   /** Last updated (FR-2.5). */
@@ -180,6 +186,9 @@ export interface AuditEntry {
 
 // FR-6.4, FR-6.5: the limits on a published constitution version. The text stays well under
 // Firestore's 1 MiB document limit, even in characters that take 3 bytes each.
+// FR-2.9: the longest reason an admin may give for rejecting a registration.
+export const MAX_REJECTION_REASON_LENGTH = 500;
+
 export const MAX_CONSTITUTION_VERSION_LENGTH = 40;
 export const MAX_CONSTITUTION_SUMMARY_LENGTH = 1000;
 export const MAX_CONSTITUTION_TEXT_LENGTH = 300_000;

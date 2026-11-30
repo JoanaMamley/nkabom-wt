@@ -8,7 +8,9 @@ import {
 
 interface StructuredQuery {
   from: [{ collectionId: string }];
-  where?: { fieldFilter: { field: { fieldPath: string }; op: 'EQUAL'; value: FirestoreValue } };
+  where?: {
+    fieldFilter: { field: { fieldPath: string }; op: 'EQUAL' | 'IN'; value: FirestoreValue };
+  };
   orderBy?: { field: { fieldPath: string }; direction: 'ASCENDING' }[];
   startAt?: { values: FirestoreValue[]; before: boolean };
   limit?: number;
@@ -115,16 +117,23 @@ export class FakeFirestore {
     });
   }
 
-  // What findDocuments and listDocumentsAfter send: one EQUAL filter, or an order by one field
+  // What findDocuments, findDocumentsIn and listDocumentsAfter send: one EQUAL or IN filter, or an order by one field
   // and then the name, a start after a document, and a limit.
   private runQuery(url: string, query: StructuredQuery): Response {
     const prefix = this.documentsPrefix(url);
     const [{ collectionId }] = query.from;
     let matches = this.inCollection(collectionId);
     if (query.where) {
-      const { field, value } = query.where.fieldFilter;
+      const { field, op, value } = query.where.fieldFilter;
       const wanted = decodeValue(value);
-      matches = matches.filter(([, fields]) => fields[field.fieldPath] === wanted);
+      if (op === 'IN' && (wanted as unknown[]).length > 30) {
+        return error(400, 'INVALID_ARGUMENT', "'IN' supports up to 30 comparison values.");
+      }
+      matches = matches.filter(([, fields]) =>
+        op === 'IN'
+          ? (wanted as unknown[]).includes(fields[field.fieldPath])
+          : fields[field.fieldPath] === wanted,
+      );
     }
     const order = query.orderBy?.[0]?.field.fieldPath;
     if (order) {
