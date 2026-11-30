@@ -114,15 +114,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
           stories: ['NKB-403'],
         },
       },
-      {
-        label: 'Registrations',
-        link: '/admin/registrations',
-        icon: 'pi-user-plus',
-        planned: {
-          summary: 'New registrations to approve or reject, with a note to the member.',
-          stories: ['NKB-305', 'NKB-307'],
-        },
-      },
+      { label: 'Registrations', link: '/admin/registrations', icon: 'pi-user-plus' },
       {
         label: 'Members',
         link: '/admin/members',

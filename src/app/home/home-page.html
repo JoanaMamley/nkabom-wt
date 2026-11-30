@@ -44,10 +44,25 @@
       </div>
     </section>
   }
+  @case ('rejected') {
+    <section class="page">
+      <h1>Your registration was not approved</h1>
+      <p role="status">
+        An admin has looked at your registration and not approved it. We have emailed you, with the
+        reason if they gave one.
+      </p>
+      <div class="actions">
+        <button type="button" (click)="logOut()">Log out</button>
+      </div>
+    </section>
+  }
   @case ('ready') {
     <section class="page">
       @if (firstNames(); as name) {
         <h1>Welcome, {{ name }}</h1>
+        @if (justApproved()) {
+          <p class="status" role="status">Your registration has been approved.</p>
+        }
         <p><a routerLink="/profile">See or update your details</a></p>
       } @else {
         <h1>Welcome to Nkabom</h1>

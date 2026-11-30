@@ -7,6 +7,7 @@ import {
   setAdminRole,
 } from './admins';
 import { publishConstitution } from './constitution';
+import { approveRegistration, listRegistrations, rejectRegistration } from './registrations';
 import { preflight, withCors } from './cors';
 import { deleteDevAccount, listDevAccounts } from './dev-accounts';
 import type { Env } from './env';
@@ -63,6 +64,15 @@ async function route(request: Request, env: Env): Promise<Response> {
     allow(request, 'DELETE');
     return deleteDevAccount(env, await requireAccount(request, env), devAccount[1]);
   }
+  // FR-2.9: an admin approves or rejects a pending registration (registrations.ts).
+  const decision = /^\/v1\/registrations\/([^/]+)\/(approve|reject)$/.exec(pathname);
+  if (decision) {
+    allow(request, 'POST');
+    const account = await requireAccount(request, env);
+    return decision[2] === 'approve'
+      ? approveRegistration(env, account, decision[1])
+      : rejectRegistration(request, env, account, decision[1]);
+  }
   const admin = /^\/v1\/admins\/([^/]+)(?:\/(deactivate|reactivate))?$/.exec(pathname);
   if (admin) {
     // User IDs are letters and digits only (FIREBASE_UID), so there is nothing to decode.
@@ -106,6 +116,10 @@ async function route(request: Request, env: Env): Promise<Response> {
       }
       allow(request, 'POST');
       return createAdmin(request, env, await requireAccount(request, env));
+    case '/v1/registrations':
+      // FR-2.9: the pending registrations, with possible duplicates (FR-2.6).
+      allow(request, 'GET');
+      return listRegistrations(env, await requireAccount(request, env));
     case '/v1/registration':
       allow(request, 'POST');
       return register(request, env, await requireAccount(request, env));

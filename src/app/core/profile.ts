@@ -110,6 +110,24 @@ export class MyProfile {
   }
 
   /**
+   * Calls onChange with the member's profile now and each time it changes, such as when an admin
+   * approves or rejects the registration (FR-2.9), so a page already open shows it at once. Gives
+   * the function that stops watching. Firestore retries by itself while the connection is down; an
+   * error, such as the sign-in ending, stops the watch, and the page keeps what it last showed.
+   */
+  async watch(uid: string, onChange: (profile: MemberRecord | null) => void): Promise<() => void> {
+    const [firestore, { doc, onSnapshot }] = await Promise.all([
+      this.loadFirestore(),
+      import('./firestore'),
+    ]);
+    return onSnapshot(
+      doc(firestore, 'members', uid),
+      (snapshot) => onChange(snapshot.exists() ? toMemberRecord(snapshot.data()) : null),
+      () => undefined,
+    );
+  }
+
+  /**
    * Changes the member's own details (FR-2.4, NKB-304): only the fields given. With none, the
    * details stay as they are but the last-updated time moves on, confirming they are still right
    * (FR-2.5).

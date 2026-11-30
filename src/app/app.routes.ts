@@ -118,6 +118,16 @@ export const routes: Routes = [
           import('./constitution/constitution-page').then((m) => m.ConstitutionPage),
         title: 'Constitution · Nkabom',
       },
+      // Admins approve or reject pending registrations, warned of possible duplicates (FR-2.6,
+      // FR-2.9, NKB-305, NKB-307). The Worker refuses anyone else.
+      {
+        path: 'admin/registrations',
+        loadComponent: () =>
+          import('./registrations/registrations-page').then((m) => m.RegistrationsPage),
+        title: 'Registrations · Nkabom',
+        canActivate: [requireRole],
+        data: { roles: ADMIN_ROLES },
+      },
       // Admins publish new versions and read the earlier ones (FR-6.4, FR-6.5, NKB-702). The
       // Worker refuses anyone else's publishing.
       {
