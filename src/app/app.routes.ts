@@ -104,6 +104,12 @@ export const routes: Routes = [
       // anyone else.
       { path: 'admins', component: AdminsPage, title: 'Admins · Nkabom' },
       { path: 'admins/new', component: AddAdminPage, title: 'Add an admin · Nkabom' },
+      // The member's own details, to view, edit or confirm (FR-2.4, FR-2.5, NKB-304).
+      {
+        path: 'profile',
+        loadComponent: () => import('./profile/profile-page').then((m) => m.ProfilePage),
+        title: 'My profile · Nkabom',
+      },
       // The constitution (FR-6.1 to FR-6.3, NKB-701), for every logged-in account. Loaded when
       // opened, like the privacy notice, so it never adds to the first download.
       {

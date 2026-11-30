@@ -1,0 +1,109 @@
+<section class="page profile">
+  <h1>My profile</h1>
+  @switch (state()) {
+    @case ('loading') {
+      <p>Loading…</p>
+    }
+    @case ('error') {
+      <p class="form-error" role="alert">{{ unreachable }}</p>
+      <div class="actions">
+        <button type="button" (click)="load()">Try again</button>
+      </div>
+    }
+    @case ('admin') {
+      <p>Admin accounts have no member profile.</p>
+    }
+    @case ('none') {
+      <p>You have not registered yet.</p>
+      <p><a routerLink="/home">Complete your registration</a></p>
+    }
+    @case ('edit') {
+      <h2>Edit my details</h2>
+      <!-- Loaded only here, so its date picker, list and photo upload stay out of the page until
+      they are needed. -->
+      @defer {
+        <app-profile-form
+          [member]="member()"
+          [photoUrl]="photoUrl()"
+          (saved)="saved()"
+          (cancelled)="cancelled()"
+        />
+      } @loading (minimum 300ms) {
+        <p>Loading the form…</p>
+      } @error {
+        <p class="form-error" role="alert">{{ unreachable }}</p>
+      }
+    }
+    @case ('view') {
+      @if (member(); as member) {
+        <div class="identity">
+          @if (photoUrl(); as url) {
+            <img [src]="url" alt="Your profile photo" class="photo" />
+          } @else {
+            <span class="photo photo-empty pi pi-user" aria-hidden="true"></span>
+          }
+          <div>
+            <p class="name">{{ member.firstNames }} {{ member.surname }}</p>
+            <p class="badge" [class.badge-active]="member.status === 'active'">
+              {{ statusLabels[member.status] }}
+            </p>
+          </div>
+        </div>
+
+        <dl class="details">
+          <div>
+            <dt>Date of birth</dt>
+            <dd>{{ member.dateOfBirth | date: 'd MMMM y' }}</dd>
+          </div>
+          <div>
+            <dt>Student or working</dt>
+            <dd>{{ member.stage === 'student' ? 'Student' : 'Graduate or working' }}</dd>
+          </div>
+          <div>
+            <dt>{{ member.stage === 'student' ? 'Course of study' : 'Occupation' }}</dt>
+            <dd>{{ member.courseOrOccupation }}</dd>
+          </div>
+          <div>
+            <dt>
+              {{
+                member.stage === 'student' ? 'Expected year of graduation' : 'Year of graduation'
+              }}
+            </dt>
+            <dd>{{ member.graduationYear }}</dd>
+          </div>
+        </dl>
+        <p class="updated">Last updated {{ member.updatedAt | date: "d MMMM y 'at' HH:mm" }}</p>
+
+        <!-- Always in the page, so screen readers announce what changes in them. -->
+        <p class="status" role="status">{{ done() }}</p>
+        <p class="form-error" role="alert">{{ error() }}</p>
+
+        @if (editable(member)) {
+          <div class="actions">
+            <button pButton type="button" [fluid]="true" (click)="edit()">
+              <span pButtonLabel>Edit my details</span>
+            </button>
+            <button
+              pButton
+              type="button"
+              [outlined]="true"
+              [fluid]="true"
+              [disabled]="confirming()"
+              (click)="confirm()"
+            >
+              <span pButtonLabel>{{
+                confirming() ? 'Confirming…' : 'My details are still right'
+              }}</span>
+            </button>
+          </div>
+          <p class="hint">
+            Other members see your name, photo, course or occupation and graduation year in the
+            mentor directory once you are approved.
+          </p>
+        } @else {
+          <p>Your details cannot be changed here. Contact an admin if something is wrong.</p>
+        }
+      }
+    }
+  }
+</section>

@@ -3,6 +3,8 @@ import {
   computed,
   DestroyRef,
   inject,
+  input,
+  type OnInit,
   output,
   PendingTasks,
   signal,
@@ -38,6 +40,8 @@ import {
   MAX_CHOSEN_PHOTO_BYTES,
   MAX_TEXT_LENGTH,
   MAX_YEARS_TO_GRADUATION,
+  type MemberDetails,
+  type MemberRecord,
   MIN_GRADUATION_YEAR,
   MyProfile,
   PHOTO_TYPES,
@@ -81,9 +85,13 @@ const STAGE_OPTIONS: { label: string; value: Stage }[] = [
  * so the form is kept, and acceptance of the current constitution (FR-6.8), which opens in a
  * dialog to read. The form sends the ID of the version on show; the Worker refuses it if a newer
  * one has been published since, and the form then shows the new one to accept.
+ *
+ * Given a member's profile, it edits it instead (FR-2.4, NKB-304): the fields start with their
+ * details and photo, the ticks are left out, and saving sends only the fields that changed. With
+ * none changed it still saves, which confirms the details are still right (FR-2.5).
  */
 @Component({
-  selector: 'app-registration-form',
+  selector: 'app-profile-form',
   imports: [
     ButtonDirective,
     ButtonLabel,
@@ -98,17 +106,28 @@ const STAGE_OPTIONS: { label: string; value: Stage }[] = [
     Select,
     SelectButton,
   ],
-  templateUrl: './registration-form.html',
-  styleUrl: './registration-form.scss',
+  templateUrl: './profile-form.html',
+  styleUrl: './profile-form.scss',
 })
-export class RegistrationForm {
+export class ProfileForm implements OnInit {
   private readonly profile = inject(MyProfile);
   private readonly constitution = inject(Constitution);
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly pendingTasks = inject(PendingTasks);
 
+  /** The profile to edit (NKB-304). Without one, the form registers a new member. */
+  readonly member = input<MemberRecord | null>(null);
+  /** A link to the member's photo, shown until they choose another. */
+  readonly photoUrl = input<string | null>(null);
+
   /** Emitted once the Worker has accepted the registration. */
   readonly registered = output<void>();
+  /** Emitted once the Worker has saved the edited details. */
+  readonly saved = output<void>();
+  /** Emitted when the member leaves an edit without saving. */
+  readonly cancelled = output<void>();
+
+  protected readonly editing = computed(() => this.member() !== null);
 
   protected readonly maxTextLength = MAX_TEXT_LENGTH;
   protected readonly stageOptions = STAGE_OPTIONS;
@@ -167,9 +186,42 @@ export class RegistrationForm {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.revokePreview());
-    // Tracked, so the app is not stable (as tests wait for) until it has loaded.
-    void this.pendingTasks.run(() => this.loadConstitution());
   }
+
+  ngOnInit(): void {
+    const member = this.member();
+    if (!member) {
+      // Tracked, so the app is not stable (as tests wait for) until it has loaded.
+      void this.pendingTasks.run(() => this.loadConstitution());
+      return;
+    }
+    this.form.patchValue({
+      firstNames: member.firstNames,
+      surname: member.surname,
+      dateOfBirth: localDate(member.dateOfBirth),
+      stage: member.stage,
+      courseOrOccupation: member.courseOrOccupation,
+      graduationYear: member.graduationYear,
+    });
+    // Consent and the constitution were given at registration; NKB-703 handles new versions.
+    this.form.controls.privacyConsent.disable();
+    this.form.controls.constitutionAccepted.disable();
+    this.showSavedPhoto();
+  }
+
+  /** The member's saved photo, when editing. */
+  private showSavedPhoto(): void {
+    const member = this.member();
+    if (member) {
+      this.photoPath.set(member.photoPath);
+      this.photoPreview.set(this.photoUrl());
+    }
+  }
+
+  /** Whether the photo on show was uploaded just now, rather than saved before. */
+  protected readonly photoIsNew = computed(
+    () => this.photoPath() !== null && this.photoPath() !== this.member()?.photoPath,
+  );
 
   /** Loads the current constitution, text and all, so the dialog opens at once. */
   protected async loadConstitution(): Promise<void> {
@@ -200,6 +252,8 @@ export class RegistrationForm {
       this.photoPath.set(await this.profile.uploadPhoto(file));
     } catch (error) {
       this.revokePreview();
+      // When editing, the saved photo stays.
+      this.showSavedPhoto();
       this.photoError.set(
         error instanceof ApiError || error instanceof UnreadablePhotoError
           ? error.message
@@ -211,13 +265,14 @@ export class RegistrationForm {
 
   protected async submit(): Promise<void> {
     this.submitted.set(true);
+    const member = this.member();
     const constitution = this.constitutionVersion();
     if (
       this.form.invalid ||
       !this.photoPath() ||
       this.photoUploading() ||
       this.busy() ||
-      !constitution
+      (!member && !constitution)
     ) {
       return;
     }
@@ -225,19 +280,27 @@ export class RegistrationForm {
     this.error.set(null);
 
     const value = this.form.getRawValue();
+    const details: MemberDetails = {
+      firstNames: value.firstNames.trim(),
+      surname: value.surname.trim(),
+      dateOfBirth: isoDate(value.dateOfBirth!),
+      stage: value.stage!,
+      courseOrOccupation: value.courseOrOccupation.trim(),
+      graduationYear: value.graduationYear!,
+      photoPath: this.photoPath()!,
+    };
     try {
-      await this.profile.register({
-        firstNames: value.firstNames.trim(),
-        surname: value.surname.trim(),
-        dateOfBirth: isoDate(value.dateOfBirth!),
-        stage: value.stage!,
-        courseOrOccupation: value.courseOrOccupation.trim(),
-        graduationYear: value.graduationYear!,
-        photoPath: this.photoPath()!,
-        privacyConsent: true,
-        constitutionVersionId: constitution.id,
-      });
-      this.registered.emit();
+      if (member) {
+        await this.profile.edit(changedDetails(member, details));
+        this.saved.emit();
+      } else {
+        await this.profile.register({
+          ...details,
+          privacyConsent: true,
+          constitutionVersionId: constitution!.id,
+        });
+        this.registered.emit();
+      }
     } catch (error) {
       this.error.set(error instanceof ApiError ? error.message : SOMETHING_WENT_WRONG);
       // A newer version was published while the member filled in the form: show that one, to
@@ -263,10 +326,22 @@ export class RegistrationForm {
   private revokePreview(): void {
     const preview = this.photoPreview();
     if (preview) {
-      URL.revokeObjectURL(preview);
+      // Only a chosen photo has an object URL to release; a saved one is a link.
+      if (preview.startsWith('blob:')) {
+        URL.revokeObjectURL(preview);
+      }
       this.photoPreview.set(null);
     }
   }
+}
+
+/** The details that differ from the saved profile, so an edit sends only what changed. */
+function changedDetails(member: MemberRecord, details: MemberDetails): Partial<MemberDetails> {
+  return Object.fromEntries(
+    Object.entries(details).filter(
+      ([field, value]) => member[field as keyof MemberDetails] !== value,
+    ),
+  ) as Partial<MemberDetails>;
 }
 
 /** Spaces alone are not a name. */

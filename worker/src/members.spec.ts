@@ -120,6 +120,14 @@ describe('POST /v1/registration', () => {
     });
   });
 
+  it('deletes the photos the member uploaded while choosing, keeping the one sent (NKB-304)', async () => {
+    await register(details);
+
+    expect(await PHOTOS.get(photoOf('ama'))).not.toBeNull();
+    expect(await PHOTOS.get(photoOf('ama', 'jpg'))).toBeNull();
+    expect(await PHOTOS.get(photoOf('ama', 'png'))).toBeNull();
+  });
+
   it('does not list a pending member, and removes an entry left from before', async () => {
     firestore.docs.set('directory/ama', { ...entry });
 
@@ -157,6 +165,8 @@ describe('POST /v1/registration', () => {
   it('accepts each photo type', async () => {
     for (const ext of ['jpg', 'png', 'webp']) {
       firestore.docs.delete('members/ama');
+      // Each registration deletes the member's other photos, so upload this one again.
+      await PHOTOS.put(photoOf('ama', ext), 'photo');
       expect((await register({ ...details, photoPath: photoOf('ama', ext) })).status).toBe(201);
     }
   });
@@ -358,6 +368,35 @@ describe('PATCH /v1/profile', () => {
       ...details,
       updatedAt: firestore.now,
     });
+  });
+
+  it('deletes the old photo and any never saved once a new one is saved (NKB-304)', async () => {
+    seedProfile({ photoPath: photoOf('ama', 'jpg') });
+    await PHOTOS.put('photos/kofi/0f8fad5b-d9cb-469f-a165-70867728950e.jpg', 'photo');
+
+    expect((await edit({ photoPath: photoOf('ama', 'png') })).status).toBe(204);
+
+    // The old one, and the webp uploaded but never saved; another member's stays.
+    expect(await PHOTOS.get(photoOf('ama', 'jpg'))).toBeNull();
+    expect(await PHOTOS.get(photoOf('ama', 'webp'))).toBeNull();
+    expect(await PHOTOS.get(photoOf('ama', 'png'))).not.toBeNull();
+    expect(await PHOTOS.get('photos/kofi/0f8fad5b-d9cb-469f-a165-70867728950e.jpg')).not.toBeNull();
+  });
+
+  it('keeps the photo when it is sent unchanged, or the edit is refused', async () => {
+    seedProfile({ photoPath: photoOf('ama', 'jpg') });
+    await edit({ photoPath: photoOf('ama', 'jpg'), surname: 'Owusu' });
+    expect(await PHOTOS.get(photoOf('ama', 'jpg'))).not.toBeNull();
+
+    // A new upload, then an edit refused because the member was rejected meanwhile.
+    await PHOTOS.put(photoOf('ama', 'png'), 'photo');
+    firestore.docs.set('members/ama', {
+      ...firestore.docs.get('members/ama'),
+      status: 'rejected',
+    });
+    expect((await edit({ photoPath: photoOf('ama', 'png') })).status).toBe(403);
+    expect(await PHOTOS.get(photoOf('ama', 'jpg'))).not.toBeNull();
+    expect(await PHOTOS.get(photoOf('ama', 'png'))).not.toBeNull();
   });
 
   it('accepts a new photo the member has uploaded', async () => {

@@ -52,15 +52,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     roles: MEMBER_ROLES,
     pages: [
       { label: 'Home', link: '/home', icon: 'pi-home' },
-      {
-        label: 'My profile',
-        link: '/profile',
-        icon: 'pi-user',
-        planned: {
-          summary: 'Your registration details and photo, which you can update at any time.',
-          stories: ['NKB-301', 'NKB-302', 'NKB-303', 'NKB-304', 'NKB-309'],
-        },
-      },
+      { label: 'My profile', link: '/profile', icon: 'pi-user' },
       {
         label: 'Mentors',
         link: '/mentors',

@@ -21,6 +21,23 @@ export function photoOwner(path: unknown): string | null {
   return typeof path === 'string' ? (PHOTO_PATH.exec(path)?.[1] ?? null) : null;
 }
 
+/**
+ * Deletes every photo in the member's folder except the one their profile names (NKB-304): those
+ * replaced, and those uploaded but never saved, as when a member tries several photos or leaves an
+ * edit. Called once a profile naming keep is saved. A failure only leaves photos stored, so it is
+ * logged rather than raised. Each delete is one of KV's free 1,000 writes a day.
+ */
+export async function deleteOtherPhotos(env: Env, uid: string, keep: string): Promise<void> {
+  try {
+    const { keys } = await env.PHOTOS.list({ prefix: `photos/${uid}/` });
+    await Promise.all(
+      keys.filter(({ name }) => name !== keep).map(({ name }) => env.PHOTOS.delete(name)),
+    );
+  } catch (error) {
+    console.error('Old photos not deleted', { uid, error: String(error) });
+  }
+}
+
 /** Whether a photo has been uploaded to this path. */
 export async function photoExists(env: Env, path: string): Promise<boolean> {
   // A stream, cancelled at once, so the photo itself is not read.
