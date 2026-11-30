@@ -1,36 +1,41 @@
+import { signal } from '@angular/core';
 import { type ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { Accounts } from '../core/accounts';
 import { Api } from '../core/api';
 import { Constitution } from '../core/constitution';
+import { Membership } from '../core/membership';
 import { MyProfile } from '../core/profile';
 import { Session } from '../core/session';
 import { HomePage } from './home-page';
 
 describe('HomePage', () => {
   const api = { get: vi.fn() };
-  const profile = { load: vi.fn(), register: vi.fn(), uploadPhoto: vi.fn(), watch: vi.fn() };
-  /** What the watch was given, to send profile changes as Firestore would. */
-  let changed: ((profile: unknown) => void) | undefined;
-  const stopWatching = vi.fn();
+  const profile = { register: vi.fn(), uploadPhoto: vi.fn() };
+  /** The member's profile as Membership watches it, which tests change as Firestore would. */
+  const membership = { profile: signal<unknown>(undefined), watch: vi.fn() };
   let fixture: ComponentFixture<HomePage>;
+
+  /** The profile Membership has once its watch answers. */
+  function profileIs(value: unknown) {
+    membership.watch.mockImplementation(async () => {
+      membership.profile.set(value);
+    });
+  }
 
   beforeEach(async () => {
     api.get.mockReset();
-    profile.load.mockReset().mockResolvedValue({ status: 'active' });
-    changed = undefined;
-    stopWatching.mockReset();
-    profile.watch.mockReset().mockImplementation(async (_uid: string, onChange: typeof changed) => {
-      changed = onChange;
-      return stopWatching;
-    });
+    membership.profile.set(undefined);
+    membership.watch.mockReset();
+    profileIs({ status: 'active' });
     TestBed.configureTestingModule({
       imports: [HomePage],
       providers: [
         provideRouter([]),
         { provide: Api, useValue: api },
         { provide: MyProfile, useValue: profile },
+        { provide: Membership, useValue: membership },
         { provide: Constitution, useValue: { loadIndex: async () => null } },
         {
           provide: Accounts,
@@ -50,6 +55,8 @@ describe('HomePage', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  const heading = () => (fixture.nativeElement as HTMLElement).querySelector('h1')?.textContent;
+
   it('offers a Primary Admin the page to manage admins (FR-1.6, FR-1.7)', async () => {
     api.get.mockResolvedValue({ uid: 'efua', role: 'primaryAdmin' });
     const page = await render();
@@ -58,7 +65,7 @@ describe('HomePage', () => {
   });
 
   it('offers it to no one else', async () => {
-    for (const result of [{ role: 'admin' }, { role: 'member' }]) {
+    for (const result of [{ role: 'admin' }, { uid: 'ama', role: 'member' }]) {
       api.get.mockResolvedValue(result);
       expect((await render()).querySelector('a[href="/admins"]')).toBeNull();
     }
@@ -66,103 +73,94 @@ describe('HomePage', () => {
 
   it('gives a member with no profile the registration form (FR-2.1, NKB-301)', async () => {
     api.get.mockResolvedValue({ uid: 'ama', role: 'member' });
-    profile.load.mockResolvedValue(null);
+    profileIs(null);
     const page = await render();
 
-    expect(profile.load).toHaveBeenCalledWith('ama');
-    expect(page.querySelector('h1')?.textContent).toContain('Complete your registration');
+    expect(membership.watch).toHaveBeenCalledWith('ama');
+    expect(heading()).toContain('Complete your registration');
     const [form] = await fixture.getDeferBlocks();
     await form.render(DeferBlockState.Complete);
     expect(page.querySelector('app-profile-form form')).not.toBeNull();
   });
 
-  it('tells a pending member their registration awaits approval (FR-2.9)', async () => {
-    api.get.mockResolvedValue({ uid: 'ama', role: 'member' });
-    profile.load.mockResolvedValue({ status: 'pending' });
-    const page = await render();
-
-    expect(page.textContent).toContain('waiting for an admin to approve it');
-    expect(page.querySelector('app-profile-form')).toBeNull();
-  });
-
   it('greets an approved member by name, with a link to their details (NKB-304)', async () => {
     api.get.mockResolvedValue({ uid: 'ama', role: 'member' });
-    profile.load.mockResolvedValue({ status: 'active', firstNames: 'Ama Serwaa' });
+    profileIs({ status: 'active', firstNames: 'Ama Serwaa' });
     const page = await render();
 
-    expect(page.querySelector('h1')?.textContent).toContain('Welcome, Ama Serwaa');
+    expect(heading()).toContain('Welcome, Ama Serwaa');
     expect(page.querySelector('a[href="/profile"]')).not.toBeNull();
+    expect(page.textContent).not.toContain('has been approved');
   });
 
-  describe('while waiting for approval (NKB-307)', () => {
+  describe('the waiting page (FR-2.9, NKB-306)', () => {
     beforeEach(() => {
       api.get.mockResolvedValue({ uid: 'ama', role: 'member' });
-      profile.load.mockResolvedValue({ status: 'pending', firstNames: 'Ama' });
+      profileIs({ status: 'pending', firstNames: 'Ama' });
     });
 
-    it('shows the approval as soon as an admin gives it, then stops watching', async () => {
+    it('tells a pending member their registration awaits approval, with what they can open', async () => {
       const page = await render();
-      expect(profile.watch).toHaveBeenCalledWith('ama', expect.any(Function));
 
-      changed!({ status: 'active', firstNames: 'Ama Serwaa' });
+      expect(page.textContent).toContain('waiting for an admin to approve it');
+      expect(page.querySelector('a[href="/profile"]')).not.toBeNull();
+      expect(page.querySelector('a[href="/constitution"]')).not.toBeNull();
+      expect(page.querySelector('app-profile-form')).toBeNull();
+    });
+
+    it('shows the approval as soon as an admin gives it (NKB-307)', async () => {
+      await render();
+      membership.profile.set({ status: 'active', firstNames: 'Ama Serwaa' });
       await fixture.whenStable();
 
-      expect(page.querySelector('h1')?.textContent).toContain('Welcome, Ama Serwaa');
-      expect(page.textContent).toContain('Your registration has been approved.');
-      expect(stopWatching).toHaveBeenCalledOnce();
+      expect(heading()).toContain('Welcome, Ama Serwaa');
+      expect(fixture.nativeElement.textContent).toContain('Your registration has been approved.');
     });
 
     it('shows a rejection as soon as an admin gives it', async () => {
-      const page = await render();
-      changed!({ status: 'rejected', firstNames: 'Ama' });
+      await render();
+      membership.profile.set({ status: 'rejected', firstNames: 'Ama' });
       await fixture.whenStable();
 
-      expect(page.querySelector('h1')?.textContent).toContain('not approved');
-      expect(stopWatching).toHaveBeenCalledOnce();
+      expect(heading()).toContain('not approved');
     });
 
     it('stays waiting while the profile changes in other ways', async () => {
       const page = await render();
-      changed!({ status: 'pending', firstNames: 'Ama' });
+      membership.profile.set({ status: 'pending', firstNames: 'Ama Serwaa' });
       await fixture.whenStable();
 
       expect(page.textContent).toContain('waiting for an admin to approve it');
-      expect(stopWatching).not.toHaveBeenCalled();
     });
 
-    it('starts watching straight after registering', async () => {
-      profile.load.mockResolvedValue(null);
-      await render();
-      expect(profile.watch).not.toHaveBeenCalled();
-
+    it('shows straight after registering, before the new profile arrives', async () => {
+      profileIs(null);
+      const page = await render();
       (fixture.componentInstance as unknown as { registered(): void }).registered();
       await fixture.whenStable();
 
-      expect(profile.watch).toHaveBeenCalledWith('ama', expect.any(Function));
-    });
-
-    it('stops watching when the page closes', async () => {
-      await render();
-      fixture.destroy();
-
-      expect(stopWatching).toHaveBeenCalledOnce();
-    });
-
-    it('still waits, without watching, if the watch cannot start', async () => {
-      profile.watch.mockRejectedValue(new Error('offline'));
-      const page = await render();
-
+      expect(page.textContent).toContain('waiting for an admin to approve it');
+      membership.profile.set({ status: 'pending', firstNames: 'Ama' });
+      await fixture.whenStable();
       expect(page.textContent).toContain('waiting for an admin to approve it');
     });
   });
 
   it('tells a member whose registration was rejected, on opening the page', async () => {
     api.get.mockResolvedValue({ uid: 'ama', role: 'member' });
-    profile.load.mockResolvedValue({ status: 'rejected', firstNames: 'Ama' });
+    profileIs({ status: 'rejected', firstNames: 'Ama' });
+    await render();
+
+    expect(heading()).toContain('not approved');
+  });
+
+  it('tells a deactivated member, closing the rest of the site (NKB-306)', async () => {
+    api.get.mockResolvedValue({ uid: 'ama', role: 'member' });
+    profileIs({ status: 'deactivated', firstNames: 'Ama' });
     const page = await render();
 
-    expect(page.querySelector('h1')?.textContent).toContain('not approved');
-    expect(profile.watch).not.toHaveBeenCalled();
+    expect(heading()).toContain('deactivated');
+    expect(page.querySelector('a[href="/profile"]')).toBeNull();
   });
 
   it('never gives an admin the form, as admins have no profile', async () => {
@@ -171,7 +169,7 @@ describe('HomePage', () => {
       const page = await render();
       expect(page.querySelector('app-profile-form')).toBeNull();
     }
-    expect(profile.load).not.toHaveBeenCalled();
+    expect(membership.watch).not.toHaveBeenCalled();
   });
 
   it('offers to try again when the role or profile cannot be loaded', async () => {
@@ -182,9 +180,17 @@ describe('HomePage', () => {
     expect(page.querySelector('a[href="/admins"]')).toBeNull();
 
     api.get.mockResolvedValue({ uid: 'ama', role: 'member' });
-    profile.load.mockResolvedValue(null);
+    profileIs(null);
     [...page.querySelectorAll('button')].find((b) => b.textContent?.includes('Try again'))!.click();
     await fixture.whenStable();
-    expect(page.querySelector('h1')?.textContent).toContain('Complete your registration');
+    expect(heading()).toContain('Complete your registration');
+  });
+
+  it('offers to try again when the profile cannot be watched', async () => {
+    api.get.mockResolvedValue({ uid: 'ama', role: 'member' });
+    membership.watch.mockRejectedValue(new Error('offline'));
+    const page = await render();
+
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain('could not be reached');
   });
 });

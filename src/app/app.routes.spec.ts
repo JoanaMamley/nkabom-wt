@@ -5,6 +5,7 @@ import { provideRouter, Route, Router } from '@angular/router';
 import { routes } from './app.routes';
 import { Accounts } from './core/accounts';
 import { defaultDeny } from './core/guards';
+import { Membership } from './core/membership';
 import { Session } from './core/session';
 import { NAV_GROUPS } from './pages';
 
@@ -40,8 +41,11 @@ const PUBLIC_PAGES = [
 ];
 
 describe('routes (FR-1.12)', () => {
-  let user: { emailVerified: boolean } | null;
+  let user: { uid?: string; emailVerified: boolean } | null;
   const role = signal<string | null>('member');
+  // An approved member unless a test says otherwise (NKB-306).
+  const access = signal<string | null>('all');
+  const watch = vi.fn(async () => undefined);
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -49,6 +53,10 @@ describe('routes (FR-1.12)', () => {
         provideRouter(routes),
         { provide: Accounts, useValue: { currentUser: async () => user } },
         { provide: Session, useValue: { resume: vi.fn(), role } },
+        {
+          provide: Membership,
+          useValue: { access, watch, profile: signal(undefined), reset: vi.fn() },
+        },
       ],
     });
   });
@@ -88,6 +96,79 @@ describe('routes (FR-1.12)', () => {
     const forMembers = await reachable();
     expect(forMembers).toContain('/mentors');
     expect(forMembers).not.toContain('/admin/members');
+  });
+
+  describe('a member not yet approved (FR-2.9, NKB-306)', () => {
+    beforeEach(() => {
+      user = { uid: 'ama', emailVerified: true };
+      role.set('member');
+      access.set('all');
+      watch.mockReset().mockResolvedValue(undefined);
+    });
+
+    /** The pages for members, apart from Home, which is always open. */
+    const memberPages = NAV_GROUPS[0].pages.map(({ link }) => link).filter((l) => l !== '/home');
+
+    it('reaches only Home, My profile and the constitution while pending, even by URL', async () => {
+      access.set('waiting');
+      const reached = await reachable();
+
+      expect(reached.filter((url) => memberPages.includes(url))).toEqual([
+        '/constitution',
+        '/profile',
+      ]);
+      expect(reached).toContain('/home');
+      expect(reached).not.toContain('/mentors');
+      expect(reached).not.toContain('/admin/registrations');
+      expect(reached).not.toContain('/admins');
+      expect(watch).toHaveBeenCalledWith('ama');
+    });
+
+    it('is sent to Home from a closed page', async () => {
+      access.set('waiting');
+      const router = TestBed.inject(Router);
+      await router.navigateByUrl('/mentors');
+
+      expect(router.url).toBe('/home');
+    });
+
+    it('reaches only Home once rejected, deactivated or before registering', async () => {
+      access.set('home');
+      const reached = await reachable();
+
+      expect(reached.filter((url) => memberPages.includes(url))).toEqual([]);
+      expect(reached).toContain('/home');
+    });
+
+    it('reaches every member page once approved', async () => {
+      const reached = await reachable();
+
+      expect(reached).toEqual(expect.arrayContaining(memberPages));
+    });
+
+    it('goes to Home, which says why, when the profile cannot be had', async () => {
+      watch.mockRejectedValue(new Error('offline'));
+      const router = TestBed.inject(Router);
+      await router.navigateByUrl('/profile');
+
+      expect(router.url).toBe('/home');
+    });
+
+    it('goes to Home when the Worker has not given the role', async () => {
+      role.set(null);
+      const router = TestBed.inject(Router);
+      await router.navigateByUrl('/constitution');
+
+      expect(router.url).toBe('/home');
+    });
+
+    it('never limits an admin', async () => {
+      role.set('admin');
+      access.set(null);
+
+      expect(await reachable()).toEqual(expect.arrayContaining(memberPages));
+      expect(watch).not.toHaveBeenCalled();
+    });
   });
 
   it('treats an account whose email is not verified as logged out', async () => {

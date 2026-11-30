@@ -4,7 +4,7 @@ import { AddAdminPage } from './admins/add-admin-page';
 import { AdminsPage } from './admins/admins-page';
 import { environment } from '../environments/environment';
 import { ComingSoonPage } from './coming-soon/coming-soon-page';
-import { Access, defaultDeny, requireRole } from './core/guards';
+import { Access, defaultDeny, requireApproved, requireRole } from './core/guards';
 import { HomePage } from './home/home-page';
 import { LoginPage } from './login/login-page';
 import { ADMIN_ROLES, MEMBER_ROLES, NAV_GROUPS, PRIMARY_ADMIN_ROLES } from './pages';
@@ -21,7 +21,7 @@ function open(access: Access, fullScreen = true) {
 
 /**
  * A "Coming soon" page for each sidebar entry not built yet (pages.ts, NKB-214). Pages for members
- * are open to every logged-in account; the rest are kept to their roles.
+ * wait for approval (NKB-306); the rest are kept to their roles.
  */
 const plannedPages: Route[] = NAV_GROUPS.flatMap(({ roles, pages }) =>
   pages
@@ -31,7 +31,7 @@ const plannedPages: Route[] = NAV_GROUPS.flatMap(({ roles, pages }) =>
       component: ComingSoonPage,
       title: `${page.label} · Nkabom`,
       data: { page, roles },
-      ...(roles === MEMBER_ROLES ? {} : { canActivate: [requireRole] }),
+      canActivate: [roles === MEMBER_ROLES ? requireApproved : requireRole],
     })),
 );
 
@@ -98,17 +98,32 @@ export const routes: Routes = [
         data: { ...open('public'), firstPassword: true },
         title: 'Set your password · Nkabom',
       },
-      // Logged in.
+      // Logged in. Home is open to every account: for a member not yet approved it is the page
+      // that says where they stand (NKB-306).
       { path: 'home', component: HomePage, title: 'Nkabom' },
       // A Primary Admin manages the admins (FR-1.6, FR-1.7) and adds them. The Worker refuses
       // anyone else.
-      { path: 'admins', component: AdminsPage, title: 'Admins · Nkabom' },
-      { path: 'admins/new', component: AddAdminPage, title: 'Add an admin · Nkabom' },
-      // The member's own details, to view, edit or confirm (FR-2.4, FR-2.5, NKB-304).
+      {
+        path: 'admins',
+        component: AdminsPage,
+        title: 'Admins · Nkabom',
+        canActivate: [requireRole],
+        data: { roles: PRIMARY_ADMIN_ROLES },
+      },
+      {
+        path: 'admins/new',
+        component: AddAdminPage,
+        title: 'Add an admin · Nkabom',
+        canActivate: [requireRole],
+        data: { roles: PRIMARY_ADMIN_ROLES },
+      },
+      // The member's own details, to view or edit (FR-2.4, FR-2.5, NKB-304).
       {
         path: 'profile',
         loadComponent: () => import('./profile/profile-page').then((m) => m.ProfilePage),
         title: 'My profile · Nkabom',
+        // Open to pending members too (openWhilePending in pages.ts, NKB-306).
+        canActivate: [requireApproved],
       },
       // The constitution (FR-6.1 to FR-6.3, NKB-701), for every logged-in account. Loaded when
       // opened, like the privacy notice, so it never adds to the first download.
@@ -117,6 +132,7 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./constitution/constitution-page').then((m) => m.ConstitutionPage),
         title: 'Constitution · Nkabom',
+        canActivate: [requireApproved],
       },
       // Admins approve or reject pending registrations, warned of possible duplicates (FR-2.6,
       // FR-2.9, NKB-305, NKB-307). The Worker refuses anyone else.

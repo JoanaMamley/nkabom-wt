@@ -1,12 +1,17 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
 import { Accounts } from './accounts';
 import { Api, ApiError } from './api';
+import { Membership } from './membership';
 import { CHECK_MS, heartbeatMs, type Me, Session, SESSION_EXPIRED } from './session';
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
+
+/** For the tests that step through weeks of fake time, slow when the whole suite runs at once. */
+const LONG_TEST_MS = 20_000;
 
 // The limits the Worker gives (worker/src/sessions.ts).
 const MEMBER: Me = {
@@ -23,6 +28,13 @@ function admin(): Me {
 }
 
 describe('Session', () => {
+  // A member approved unless a test says otherwise (NKB-306).
+  const membership = {
+    profile: signal<unknown>(undefined),
+    access: signal<string | null>('all'),
+    watch: vi.fn(async () => undefined),
+    reset: vi.fn(),
+  };
   const accounts = { currentUser: vi.fn(), signOut: vi.fn() };
   const api: { get: ReturnType<typeof vi.fn>; onUnauthorized?: () => void } = { get: vi.fn() };
   let navigate: ReturnType<typeof vi.spyOn>;
@@ -39,6 +51,7 @@ describe('Session', () => {
         provideRouter([]),
         { provide: Accounts, useValue: accounts },
         { provide: Api, useValue: api },
+        { provide: Membership, useValue: membership },
       ],
     });
     navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
@@ -70,35 +83,62 @@ describe('Session', () => {
     expect(session.expiredMessage()).toBe(SESSION_EXPIRED);
   }
 
-  it('ends an idle admin session sooner than an idle member session (FR-1.10)', async () => {
-    api.get.mockResolvedValue(admin());
+  it('watches a member’s profile from sign-in, and forgets it at logout (NKB-306)', async () => {
+    membership.watch.mockClear();
+    membership.reset.mockClear();
     await session.start();
-    await idle(31 * MINUTE);
-    expectLoggedOut();
+    expect(membership.watch).toHaveBeenCalledWith(MEMBER.uid);
 
-    accounts.signOut.mockClear();
-    api.get.mockResolvedValue(MEMBER);
-    await session.start();
-    await idle(31 * MINUTE);
-    expect(accounts.signOut).not.toHaveBeenCalled();
-    await idle(30 * DAY);
-    expectLoggedOut();
+    await session.logOut();
+    expect(membership.reset).toHaveBeenCalled();
   });
 
-  it('keeps an active admin logged in, telling the Worker, until 12 hours after login', async () => {
+  it('watches nothing for an admin, who has no profile', async () => {
+    membership.watch.mockClear();
     api.get.mockResolvedValue(admin());
     await session.start();
 
-    await active(11 * 60 * MINUTE);
-    expect(accounts.signOut).not.toHaveBeenCalled();
-    // At most one call to the Worker per heartbeat while in use.
-    const calls = api.get.mock.calls.length;
-    expect(calls).toBeGreaterThan(100);
-    expect(calls).toBeLessThanOrEqual((11 * 60 * MINUTE) / heartbeatMs(admin().session) + 2);
-
-    await active(60 * MINUTE + CHECK_MS);
-    expectLoggedOut();
+    expect(membership.watch).not.toHaveBeenCalled();
+    expect(membership.reset).toHaveBeenCalled();
   });
+
+  it(
+    'ends an idle admin session sooner than an idle member session (FR-1.10)',
+    async () => {
+      api.get.mockResolvedValue(admin());
+      await session.start();
+      await idle(31 * MINUTE);
+      expectLoggedOut();
+
+      accounts.signOut.mockClear();
+      api.get.mockResolvedValue(MEMBER);
+      await session.start();
+      await idle(31 * MINUTE);
+      expect(accounts.signOut).not.toHaveBeenCalled();
+      await idle(30 * DAY);
+      expectLoggedOut();
+    },
+    LONG_TEST_MS,
+  );
+
+  it(
+    'keeps an active admin logged in, telling the Worker, until 12 hours after login',
+    async () => {
+      api.get.mockResolvedValue(admin());
+      await session.start();
+
+      await active(11 * 60 * MINUTE);
+      expect(accounts.signOut).not.toHaveBeenCalled();
+      // At most one call to the Worker per heartbeat while in use.
+      const calls = api.get.mock.calls.length;
+      expect(calls).toBeGreaterThan(100);
+      expect(calls).toBeLessThanOrEqual((11 * 60 * MINUTE) / heartbeatMs(admin().session) + 2);
+
+      await active(60 * MINUTE + CHECK_MS);
+      expectLoggedOut();
+    },
+    LONG_TEST_MS,
+  );
 
   it('logs out when the Worker says the session has expired', async () => {
     await session.start();
@@ -132,6 +172,7 @@ describe('Session', () => {
           provideRouter([]),
           { provide: Accounts, useValue: accounts },
           { provide: Api, useValue: api },
+          { provide: Membership, useValue: membership },
         ],
       });
       navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);

@@ -37,8 +37,14 @@
     <section class="page">
       <h1>Thank you for registering</h1>
       <p class="status" role="status">
-        Your registration is waiting for an admin to approve it. We'll email you once they have.
+        Your registration is waiting for an admin to approve it. We'll email you once they have, and
+        the rest of Nkabom opens to you then.
       </p>
+      <p>Meanwhile you can check your details or read the constitution.</p>
+      <ul class="waiting-links">
+        <li><a routerLink="/profile">My profile</a></li>
+        <li><a routerLink="/constitution">Constitution</a></li>
+      </ul>
       <div class="actions">
         <button type="button" (click)="logOut()">Log out</button>
       </div>
@@ -50,6 +56,18 @@
       <p role="status">
         An admin has looked at your registration and not approved it. We have emailed you, with the
         reason if they gave one.
+      </p>
+      <div class="actions">
+        <button type="button" (click)="logOut()">Log out</button>
+      </div>
+    </section>
+  }
+  @case ('deactivated') {
+    <section class="page">
+      <h1>Your membership has been deactivated</h1>
+      <p role="status">
+        An admin has deactivated your membership, so the rest of Nkabom is closed to you. If you
+        think this is a mistake, contact an admin.
       </p>
       <div class="actions">
         <button type="button" (click)="logOut()">Log out</button>

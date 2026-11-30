@@ -7,6 +7,7 @@ import { App } from './app';
 import { routes } from './app.routes';
 import { Accounts } from './core/accounts';
 import { AppUpdates } from './core/app-updates';
+import { Membership } from './core/membership';
 import { Connectivity } from './core/connectivity';
 import { FIREBASE_AUTH } from './core/firebase';
 import { PageScroller } from './core/page-scroller';
@@ -37,6 +38,15 @@ describe('App', () => {
           useValue: { currentUser: async () => null, googleRedirectResult: async () => null },
         },
         { provide: FIREBASE_AUTH, useValue: { currentUser: null } },
+        {
+          provide: Membership,
+          useValue: {
+            profile: signal(undefined),
+            access: signal('all'),
+            watch: vi.fn(),
+            reset: vi.fn(),
+          },
+        },
       ],
     }).compileComponents();
   });

@@ -1,13 +1,15 @@
 import { Component, computed, inject, output } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 
+import { Membership } from '../core/membership';
 import { Session } from '../core/session';
-import { NAV_GROUPS } from '../pages';
+import { memberMayOpen, NAV_GROUPS } from '../pages';
 import { ThemeToggle } from '../theme-toggle/theme-toggle';
 
 /**
  * The left sidebar on logged-in pages: the pages the account may open, then the light and dark
- * mode toggle and Log out at the bottom.
+ * mode toggle and Log out at the bottom. A member not yet approved sees only the pages they may
+ * open (NKB-306), and the rest appear the moment an admin approves them.
  */
 @Component({
   selector: 'app-side-nav',
@@ -17,6 +19,7 @@ import { ThemeToggle } from '../theme-toggle/theme-toggle';
 })
 export class SideNav {
   private readonly session = inject(Session);
+  private readonly membership = inject(Membership);
   private readonly router = inject(Router);
 
   /** When a link or Log out is chosen, so the menu on a phone can close. */
@@ -25,7 +28,14 @@ export class SideNav {
   protected readonly groups = computed(() => {
     // Until the Worker gives the role, as when it cannot be reached, the member pages only.
     const role = this.session.role() ?? 'member';
-    return NAV_GROUPS.filter((group) => group.roles.includes(role) && group.pages.length);
+    // A member's pages wait for their profile; until it comes, Home only.
+    const access = role === 'member' ? (this.membership.access() ?? 'home') : 'all';
+    return NAV_GROUPS.filter((group) => group.roles.includes(role))
+      .map((group) => ({
+        ...group,
+        pages: group.pages.filter((page) => memberMayOpen(access, page.link)),
+      }))
+      .filter((group) => group.pages.length);
   });
 
   protected async logOut(): Promise<void> {

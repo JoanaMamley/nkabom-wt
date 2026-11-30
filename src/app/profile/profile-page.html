@@ -76,24 +76,11 @@
 
         <!-- Always in the page, so screen readers announce what changes in them. -->
         <p class="status" role="status">{{ done() }}</p>
-        <p class="form-error" role="alert">{{ error() }}</p>
 
         @if (editable(member)) {
           <div class="actions">
             <button pButton type="button" [fluid]="true" (click)="edit()">
               <span pButtonLabel>Edit my details</span>
-            </button>
-            <button
-              pButton
-              type="button"
-              [outlined]="true"
-              [fluid]="true"
-              [disabled]="confirming()"
-              (click)="confirm()"
-            >
-              <span pButtonLabel>{{
-                confirming() ? 'Confirming…' : 'My details are still right'
-              }}</span>
             </button>
           </div>
           <p class="hint">

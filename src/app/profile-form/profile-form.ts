@@ -88,7 +88,7 @@ const STAGE_OPTIONS: { label: string; value: Stage }[] = [
  *
  * Given a member's profile, it edits it instead (FR-2.4, NKB-304): the fields start with their
  * details and photo, the ticks are left out, and saving sends only the fields that changed. With
- * none changed it still saves, which confirms the details are still right (FR-2.5).
+ * none changed it still saves, which moves the last-updated time on (FR-2.5).
  */
 @Component({
   selector: 'app-profile-form',
