@@ -24,6 +24,7 @@ import {
   AUDIT_LOG,
   CONSTITUTION,
   CONSTITUTION_VERSIONS,
+  DELETION_REQUESTS,
   DIRECTORY,
   EMAIL_VERIFICATIONS,
   JOB_STATUS,
@@ -403,6 +404,28 @@ describe('constitution (NKB-702)', () => {
   });
 });
 
+describe('deletionRequests (NKB-309)', () => {
+  beforeEach(() =>
+    seed(`${DELETION_REQUESTS}/ama`, {
+      status: 'requested',
+      requestedAt: Timestamp.now(),
+      email: 'ama@example.com',
+    }),
+  );
+
+  it('lets a member read their own request, and no one else’s', async () => {
+    await assertSucceeds(getDoc(doc(as('ama'), DELETION_REQUESTS, 'ama')));
+    await assertFails(getDoc(doc(as('kofi'), DELETION_REQUESTS, 'ama')));
+    await assertFails(getDocs(collection(as('ama'), DELETION_REQUESTS)));
+  });
+
+  it('cannot be written from the app, so only the Worker records or cancels a request', async () => {
+    await assertFails(deleteDoc(doc(as('ama'), DELETION_REQUESTS, 'ama')));
+    await assertFails(setDoc(doc(as('kofi'), DELETION_REQUESTS, 'kofi'), { status: 'requested' }));
+    await assertFails(getDoc(doc(as('efua', { role: 'primaryAdmin' }), DELETION_REQUESTS, 'ama')));
+  });
+});
+
 describe('auditLog', () => {
   const entry = {
     actor: { uid: 'efua', name: 'Efua Asante', email: 'efua@example.com' },
@@ -512,6 +535,7 @@ describe('logged out (FR-1.12, NKB-206)', () => {
     SESSIONS,
     CONSTITUTION,
     CONSTITUTION_VERSIONS,
+    DELETION_REQUESTS,
     'anything',
   ];
 

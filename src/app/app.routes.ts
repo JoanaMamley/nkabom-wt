@@ -144,6 +144,15 @@ export const routes: Routes = [
         canActivate: [requireRole],
         data: { roles: ADMIN_ROLES },
       },
+      // Admins carry out members' requests to delete their accounts (FR-2.8, NKB-309).
+      {
+        path: 'admin/deletion-requests',
+        loadComponent: () =>
+          import('./deletion-requests/deletion-requests-page').then((m) => m.DeletionRequestsPage),
+        title: 'Deletion requests · Nkabom',
+        canActivate: [requireRole],
+        data: { roles: ADMIN_ROLES },
+      },
       // Admins publish new versions and read the earlier ones (FR-6.4, FR-6.5, NKB-702). The
       // Worker refuses anyone else's publishing.
       {

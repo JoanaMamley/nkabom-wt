@@ -31,6 +31,13 @@
       } @error {
         <p class="form-error" role="alert">{{ unreachable }}</p>
       }
+      <!-- For someone who would rather not join after all (FR-2.8, NKB-309). Loaded once in view,
+      so its dialog stays out of the app's first download. -->
+      @defer (on viewport) {
+        <app-delete-account />
+      } @placeholder {
+        <div class="delete-account-placeholder"></div>
+      }
     </section>
   }
   @case ('pending') {
@@ -60,6 +67,12 @@
       <div class="actions">
         <button type="button" (click)="logOut()">Log out</button>
       </div>
+      <!-- Loaded once in view, so its dialog stays out of the app's first download (NKB-309). -->
+      @defer (on viewport) {
+        <app-delete-account />
+      } @placeholder {
+        <div class="delete-account-placeholder"></div>
+      }
     </section>
   }
   @case ('deactivated') {
@@ -72,6 +85,12 @@
       <div class="actions">
         <button type="button" (click)="logOut()">Log out</button>
       </div>
+      <!-- Loaded once in view, so its dialog stays out of the app's first download (NKB-309). -->
+      @defer (on viewport) {
+        <app-delete-account />
+      } @placeholder {
+        <div class="delete-account-placeholder"></div>
+      }
     </section>
   }
   @case ('ready') {

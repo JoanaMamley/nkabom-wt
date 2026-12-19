@@ -7,6 +7,7 @@ import { Membership } from '../core/membership';
 import { UNREACHABLE } from '../core/messages';
 import { type MemberStatus } from '../core/profile';
 import { type Me, Session } from '../core/session';
+import { DeleteAccount } from '../delete-account/delete-account';
 import { ProfileForm } from '../profile-form/profile-form';
 
 /**
@@ -36,7 +37,7 @@ const STATES: Record<MemberStatus, State> = {
  */
 @Component({
   selector: 'app-home-page',
-  imports: [ProfileForm, RouterLink],
+  imports: [DeleteAccount, ProfileForm, RouterLink],
   templateUrl: './home-page.html',
 })
 export class HomePage implements OnInit {

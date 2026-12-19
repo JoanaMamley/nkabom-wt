@@ -1,6 +1,8 @@
 import { DeferBlockState, type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { AccountDeletion } from '../core/account-deletion';
+import { Accounts } from '../core/accounts';
 import { Api, ApiError } from '../core/api';
 import { Constitution } from '../core/constitution';
 import { MyProfile } from '../core/profile';
@@ -34,6 +36,8 @@ describe('ProfilePage (NKB-304)', () => {
         provideRouter([]),
         { provide: MyProfile, useValue: profile },
         { provide: Api, useValue: api },
+        { provide: Accounts, useValue: { currentUser: async () => ({ uid: 'ama' }) } },
+        { provide: AccountDeletion, useValue: { requestedAt: async () => null } },
         { provide: Constitution, useValue: { loadIndex: vi.fn() } },
       ],
     });
@@ -100,6 +104,12 @@ describe('ProfilePage (NKB-304)', () => {
     expect(profile.edit).toHaveBeenCalledWith({ surname: 'Owusu' });
     expect(text()).toContain('Ama Serwaa Owusu');
     expect(text()).toContain('Your changes are saved.');
+  });
+
+  it('offers to delete the account (FR-2.8, NKB-309)', async () => {
+    const { page } = await render();
+
+    expect(page.querySelector('app-delete-account')).not.toBeNull();
   });
 
   it('lets a pending member edit too', async () => {

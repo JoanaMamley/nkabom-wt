@@ -114,6 +114,16 @@ export const EMAIL_TEMPLATES = {
     ],
   }),
 
+  /** FR-2.8: the member's account and data have been deleted, as they asked. */
+  accountDeleted: (data: { firstName?: string }) => ({
+    subject: 'Your Nkabom account has been deleted',
+    greeting: data.firstName ? `Hello ${data.firstName},` : 'Hello,',
+    paragraphs: [
+      'As you asked, your Nkabom account has been deleted, with your details and photo. You can no longer log in.',
+      'Backup copies are deleted automatically within 30 days. If you want to join Nkabom again, you are welcome to sign up afresh.',
+    ],
+  }),
+
   /** FR-2.10: an admin alert for a new registration. Name only (FR-4.13). */
   newRegistration: (data: { adminName: string; memberName: string; pendingUrl: string }) => ({
     subject: 'New registration to review',

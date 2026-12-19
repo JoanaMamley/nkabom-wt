@@ -146,6 +146,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         },
       },
       { label: 'Registrations', link: '/admin/registrations', icon: 'pi-user-plus' },
+      { label: 'Deletion requests', link: '/admin/deletion-requests', icon: 'pi-trash' },
       {
         label: 'Members',
         link: '/admin/members',

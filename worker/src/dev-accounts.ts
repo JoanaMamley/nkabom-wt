@@ -1,17 +1,9 @@
-import { recordAudit } from './audit';
+import { eraseAccount } from './account-deletion';
 import type { Env } from './env';
-import { deleteAccount, FIREBASE_UID, listAccounts, lookupAccount } from './firebase-auth';
-import { commit, findDocuments, WriteBatch } from './firestore';
+import { FIREBASE_UID, listAccounts, lookupAccount } from './firebase-auth';
+import { findDocuments } from './firestore';
 import { HttpError, json } from './http';
-import {
-  DIRECTORY,
-  EMAIL_VERIFICATIONS,
-  MEMBERS,
-  PASSWORD_RESETS,
-  type Role,
-  SESSIONS,
-  USERS,
-} from './model';
+import { type Role, USERS } from './model';
 import { ADMIN_ROLES, requirePrimaryAdmin } from './roles';
 import type { Account } from './users';
 
@@ -69,9 +61,8 @@ export async function listDevAccounts(env: Env, actor: Account): Promise<Respons
 }
 
 /**
- * DELETE /v1/dev/accounts/{uid}: deletes the account's login and everything kept about it: its
- * users, members, directory, session and email records, and its photos. The audit log keeps an
- * entry of the deletion.
+ * DELETE /v1/dev/accounts/{uid}: deletes the account's login and everything kept about it
+ * (eraseAccount in account-deletion.ts). The audit log keeps an entry of the deletion.
  */
 export async function deleteDevAccount(env: Env, actor: Account, uid: string): Promise<Response> {
   requireDevTools(env);
@@ -83,31 +74,6 @@ export async function deleteDevAccount(env: Env, actor: Account, uid: string): P
     throw new HttpError(403, 'You cannot delete your own account here.');
   }
   const account = await lookupAccount(env, uid);
-  await deleteAccount(env, uid);
-
-  const batch = new WriteBatch();
-  for (const collection of [
-    USERS,
-    MEMBERS,
-    DIRECTORY,
-    SESSIONS,
-    EMAIL_VERIFICATIONS,
-    PASSWORD_RESETS,
-  ]) {
-    batch.delete(`${collection}/${uid}`);
-  }
-  recordAudit(
-    batch,
-    actor,
-    'account.devDelete',
-    { type: 'member', id: uid },
-    {
-      email: account?.email ?? null,
-    },
-  );
-  await commit(env, batch);
-
-  const photos = await env.PHOTOS.list({ prefix: `photos/${uid}/` });
-  await Promise.all(photos.keys.map(({ name }) => env.PHOTOS.delete(name)));
+  await eraseAccount(env, actor, uid, 'account.devDelete', { email: account?.email ?? null });
   return json({ uid, deleted: true });
 }

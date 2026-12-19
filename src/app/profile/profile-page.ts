@@ -12,6 +12,7 @@ import {
   type MemberStatus,
   MyProfile,
 } from '../core/profile';
+import { DeleteAccount } from '../delete-account/delete-account';
 import { ProfileForm } from '../profile-form/profile-form';
 
 /**
@@ -40,7 +41,7 @@ const STATUS_LABELS: Record<MemberStatus, string> = {
  */
 @Component({
   selector: 'app-profile-page',
-  imports: [ButtonDirective, ButtonLabel, DatePipe, ProfileForm, RouterLink],
+  imports: [ButtonDirective, ButtonLabel, DatePipe, DeleteAccount, ProfileForm, RouterLink],
   templateUrl: './profile-page.html',
   styleUrl: './profile-page.scss',
 })
