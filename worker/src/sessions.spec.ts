@@ -112,4 +112,61 @@ describe('touchSession', () => {
       },
     });
   });
+
+  describe("recording an admin's login (FR-8.3)", () => {
+    const logins = (firestore: ReturnType<typeof mockEmulators>['firestore']) =>
+      [...firestore.docs]
+        .filter(([path]) => path.startsWith('auditLog/'))
+        .map(([, entry]) => entry);
+    const admin = (authTime = SIGNED_IN): User => ({
+      ...user(authTime),
+      uid: 'kofi',
+      name: 'Kofi Owusu',
+      email: 'kofi@example.com',
+      signInProvider: 'google.com',
+    });
+
+    it("records an admin's sign-in once, on its first call, with how they signed in", async () => {
+      const { firestore } = mockEmulators();
+
+      await touchSession(env, admin(), 'admin', after(0));
+      await touchSession(env, admin(), 'admin', after(30_000));
+      // A later call that writes the activity again is the same sign-in.
+      await touchSession(env, admin(), 'admin', after(2 * MINUTE));
+
+      expect(logins(firestore)).toHaveLength(1);
+      expect(logins(firestore)[0]).toMatchObject({
+        actor: { uid: 'kofi', name: 'Kofi Owusu', email: 'kofi@example.com' },
+        action: 'admin.login',
+        target: null,
+        details: { method: 'google.com' },
+      });
+      expect(logins(firestore)[0]['at']).toBeInstanceOf(Date);
+    });
+
+    it('records each new sign-in, such as confirming it is them, and a Primary Admin too', async () => {
+      const { firestore } = mockEmulators();
+
+      await touchSession(env, admin(), 'primaryAdmin', after(0));
+      await touchSession(env, admin(SIGNED_IN + 600), 'primaryAdmin', after(10 * MINUTE));
+
+      expect(logins(firestore)).toHaveLength(2);
+    });
+
+    it("never records a member's sign-in", async () => {
+      const { firestore } = mockEmulators();
+
+      await touchSession(env, user(), 'member', after(0));
+
+      expect(logins(firestore)).toEqual([]);
+    });
+
+    it('records nothing for an expired sign-in', async () => {
+      const { firestore } = mockEmulators();
+
+      await expired(touchSession(env, admin(), 'admin', after(12 * HOUR)));
+
+      expect(logins(firestore)).toEqual([]);
+    });
+  });
 });

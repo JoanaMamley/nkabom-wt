@@ -11,6 +11,8 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -434,7 +436,14 @@ describe('auditLog', () => {
     details: null,
   };
 
-  beforeEach(() => seed(`${AUDIT_LOG}/entry1`, { ...entry, at: Timestamp.now() }));
+  beforeEach(async () => {
+    await seed(`${AUDIT_LOG}/entry1`, { ...entry, at: Timestamp.now() });
+    // Efua is a Primary Admin and Kofi an admin, both signed in a minute ago (NKB-205).
+    await seed(`${USERS}/efua`, { role: 'primaryAdmin', email: 'efua@example.com' });
+    await seed(`${USERS}/kofi`, { role: 'admin', email: 'kofi@example.com' });
+    await seed(`${SESSIONS}/efua`, { signIns: { [SIGNED_IN]: minutesAgo(1) } });
+    await seed(`${SESSIONS}/kofi`, { signIns: { [SIGNED_IN]: minutesAgo(1) } });
+  });
 
   // Even a Primary Admin cannot touch the log from the app.
   const primaryAdmin = () => as('efua', { role: 'primaryAdmin' });
@@ -456,9 +465,52 @@ describe('auditLog', () => {
     );
   });
 
-  it('cannot be read from the app yet', async () => {
-    await assertFails(getDoc(doc(primaryAdmin(), AUDIT_LOG, 'entry1')));
-    await assertFails(getDocs(collection(primaryAdmin(), AUDIT_LOG)));
+  const admin = () => as('kofi', { role: 'admin' });
+  const log = (db: ReturnType<typeof as>) => collection(db, AUDIT_LOG);
+
+  it("lets any admin read it a page at a time, with the viewer's filters (NKB-406)", async () => {
+    for (const db of [admin(), primaryAdmin()]) {
+      await assertSucceeds(getDoc(doc(db, AUDIT_LOG, 'entry1')));
+      await assertSucceeds(getDocs(query(log(db), orderBy('at', 'desc'), limit(51))));
+      await assertSucceeds(
+        getDocs(
+          query(
+            log(db),
+            where('actor.uid', '==', 'efua'),
+            where('action', '==', 'registration.approve'),
+            where('at', '>=', Timestamp.fromMillis(0)),
+            where('at', '<', Timestamp.now()),
+            orderBy('at', 'desc'),
+            limit(51),
+          ),
+        ),
+      );
+    }
+  });
+
+  it('refuses a query for more than 100 entries, or with no limit', async () => {
+    await assertSucceeds(getDocs(query(log(admin()), limit(100))));
+    await assertFails(getDocs(query(log(admin()), limit(101))));
+    await assertFails(getDocs(log(admin())));
+  });
+
+  it('cannot be read by a member', async () => {
+    await assertFails(getDoc(doc(as('ama'), AUDIT_LOG, 'entry1')));
+    await assertFails(getDocs(query(log(as('ama')), limit(50))));
+  });
+
+  it('cannot be read by an admin whose session has ended', async () => {
+    await seed(`${SESSIONS}/kofi`, { signIns: { [SIGNED_IN]: minutesAgo(32) } });
+
+    await assertFails(getDoc(doc(admin(), AUDIT_LOG, 'entry1')));
+    await assertFails(getDocs(query(log(admin()), limit(50))));
+  });
+
+  it('cannot be edited or deleted by an ordinary admin either', async () => {
+    const existing = doc(admin(), AUDIT_LOG, 'entry1');
+
+    await assertFails(updateDoc(existing, { action: 'member.edit' }));
+    await assertFails(deleteDoc(existing));
   });
 });
 

@@ -170,6 +170,15 @@ export const routes: Routes = [
         canActivate: [requireRole],
         data: { roles: ADMIN_ROLES },
       },
+      // Every admin action, to filter by admin, action and date (FR-8.3, NKB-406). The rules let
+      // admins read the log and no one change it.
+      {
+        path: 'admin/audit-log',
+        loadComponent: () => import('./audit-log/audit-log-page').then((m) => m.AuditLogPage),
+        title: 'Audit log · Nkabom',
+        canActivate: [requireRole],
+        data: { roles: ADMIN_ROLES },
+      },
       // Admins carry out members' requests to delete their accounts (FR-2.8, NKB-309).
       {
         path: 'admin/deletion-requests',

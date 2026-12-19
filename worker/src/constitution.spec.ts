@@ -60,9 +60,7 @@ function versions() {
 }
 
 function auditEntries() {
-  return [...firestore.docs]
-    .filter(([path]) => path.startsWith('auditLog/'))
-    .map(([, entry]) => entry);
+  return firestore.auditLog().map(([, entry]) => entry);
 }
 
 describe('POST /v1/constitution (FR-6.4 to FR-6.6, NKB-702)', () => {

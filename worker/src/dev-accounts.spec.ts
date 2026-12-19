@@ -109,7 +109,7 @@ describe('the development accounts page (NKB-214)', () => {
       expect(firestore.docs.has(path)).toBe(false);
     }
     expect(await PHOTOS.get(photo)).toBeNull();
-    const audit = [...firestore.docs].find(([path]) => path.startsWith('auditLog/'))?.[1];
+    const [[, audit]] = firestore.auditLog();
     expect(audit).toMatchObject({
       action: 'account.devDelete',
       target: { type: 'member', id: 'ama' },

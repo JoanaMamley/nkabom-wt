@@ -90,9 +90,7 @@ const complete = (member = 'ama', uid = 'kofi', extra = {}) =>
 const longAgo = { auth_time: Math.floor(Date.now() / 1000) - RECENT_SIGN_IN_MINUTES * 60 - 5 };
 
 function auditEntries() {
-  return [...firestore.docs]
-    .filter(([path]) => path.startsWith('auditLog/'))
-    .map(([, entry]) => entry);
+  return firestore.auditLog().map(([, entry]) => entry);
 }
 
 describe('POST /v1/account/deletion-request (FR-2.8, NKB-309)', () => {

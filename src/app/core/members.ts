@@ -29,7 +29,7 @@ export interface Member extends MemberRecord {
 /**
  * A member's full record (FR-3.5, NKB-402): their profile with the account's email, and when
  * each step happened. A time is null when that step has not happened, and the constitution null
- * for a member who has not accepted one, as one brought in by the import (NKB-405).
+ * for a member who has not accepted one.
  */
 export interface MemberDetail extends Member {
   email: string | null;

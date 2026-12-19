@@ -114,7 +114,7 @@ describe('MemberPage (NKB-402)', () => {
     expect(page.querySelector('a[href="/admin/members"]')).not.toBeNull();
   });
 
-  it('says so for a member imported without consent or a constitution', async () => {
+  it('says so for a member without consent or a constitution on record', async () => {
     members.get.mockResolvedValue(
       record({ privacyConsentAt: null, constitutionVersion: null, constitutionAcceptedAt: null }),
     );

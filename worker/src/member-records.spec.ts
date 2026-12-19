@@ -62,9 +62,7 @@ const reactivate = (member: string, uid?: string) =>
   send('POST', `/v1/members/${member}/reactivate`, {}, uid);
 
 function auditEntries() {
-  return [...firestore.docs]
-    .filter(([path]) => path.startsWith('auditLog/'))
-    .map(([, entry]) => entry);
+  return firestore.auditLog().map(([, entry]) => entry);
 }
 
 describe('PATCH /v1/members/{uid} (FR-3.8)', () => {

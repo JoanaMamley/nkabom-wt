@@ -16,7 +16,8 @@ import type { Account } from './users';
  */
 export function recordAudit(
   tx: WriteBatch,
-  actor: Account,
+  // The signed-in caller; only who they are is kept.
+  actor: Pick<Account, 'uid' | 'name' | 'email'>,
   action: AuditAction,
   target: AuditTarget | null,
   details?: AuditDetails,

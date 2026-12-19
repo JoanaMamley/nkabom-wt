@@ -144,7 +144,7 @@ const useLink = (link: URL, password?: string, path = '/v1/password/set') =>
   post(path, { ...Object.fromEntries(link.searchParams), password }, null);
 
 function auditEntries() {
-  return [...firestore.docs].filter(([path]) => path.startsWith('auditLog/'));
+  return firestore.auditLog();
 }
 
 /** Nothing was created: no new account, users record or audit entry, and no email. */
