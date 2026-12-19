@@ -11,11 +11,20 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import type { MenuItem } from 'primeng/api';
 import { InputText } from 'primeng/inputtext';
+import { Menu } from 'primeng/menu';
 import { Select } from 'primeng/select';
 import { type TableLazyLoadEvent, TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 
+import { ApiError } from '../core/api';
+import {
+  type ExportFormat,
+  MAX_EXPORT_MEMBERS,
+  MemberExport,
+  TOO_MANY_TO_EXPORT,
+} from '../core/member-export';
 import {
   filterMembers,
   graduationYears,
@@ -30,6 +39,7 @@ import {
 } from '../core/members';
 import { SOMETHING_WENT_WRONG, UNREACHABLE } from '../core/messages';
 import type { MemberStatus } from '../core/profile';
+import { NOT_CONFIRMED } from '../core/recent-sign-in';
 
 type State = 'loading' | 'ready' | 'denied' | 'error';
 
@@ -62,15 +72,18 @@ interface PhotoLink {
  * search by name and filter by status and graduation year, sort by any column and page through
  * the list. The records are read once from Firestore (Members) and everything else happens in the
  * browser, so it stays quick with 1,000 members; photos are fetched only for the rows on screen.
+ * Export saves the members the search and filters let through, in the list's order, to CSV or
+ * Excel (FR-3.6, NKB-404).
  */
 @Component({
   selector: 'app-members-page',
-  imports: [DatePipe, FormsModule, InputText, RouterLink, Select, TableModule, Tag],
+  imports: [DatePipe, FormsModule, InputText, Menu, RouterLink, Select, TableModule, Tag],
   templateUrl: './members-page.html',
   styleUrl: './members-page.scss',
 })
 export class MembersPage implements OnInit {
   private readonly members = inject(Members);
+  private readonly memberExport = inject(MemberExport);
   private readonly pendingTasks = inject(PendingTasks);
 
   protected readonly rowsPerPage = ROWS_PER_PAGE;
@@ -84,6 +97,15 @@ export class MembersPage implements OnInit {
   protected readonly all = signal<Member[]>([]);
   protected readonly refreshing = signal(false);
   protected readonly refreshError = signal(false);
+  protected readonly exporting = signal(false);
+  protected readonly exportDone = signal<string | null>(null);
+  protected readonly exportError = signal<string | null>(null);
+
+  /** The Export menu's choices. */
+  protected readonly exportItems: MenuItem[] = [
+    { label: 'CSV (.csv)', icon: 'pi pi-file', command: () => void this.export('csv') },
+    { label: 'Excel (.xlsx)', icon: 'pi pi-file-excel', command: () => void this.export('xlsx') },
+  ];
 
   /**
    * The search, filters, order and page, kept by Members so that coming back from a member's
@@ -194,6 +216,47 @@ export class MembersPage implements OnInit {
       // Firestore could not reach its servers, as when the connection is down.
       this.loadError.set(code === 'unavailable' ? UNREACHABLE : SOMETHING_WENT_WRONG);
       this.state.set('error');
+    }
+  }
+
+  /**
+   * Saves the members on show, all pages of them, to a file. The Worker records the export in the
+   * audit log first, and may ask the admin to confirm it is them.
+   */
+  protected async export(format: ExportFormat): Promise<void> {
+    const members = this.shown();
+    if (this.exporting() || members.length === 0) {
+      return;
+    }
+    this.exportDone.set(null);
+    this.exportError.set(null);
+    // Said before anything is asked of the admin, as the Worker would refuse it.
+    if (members.length > MAX_EXPORT_MEMBERS) {
+      this.exportError.set(TOO_MANY_TO_EXPORT);
+      return;
+    }
+    const done = this.pendingTasks.add();
+    this.exporting.set(true);
+    try {
+      const file = await this.memberExport.download(members, format, {
+        search: this.search(),
+        status: this.status(),
+        graduationYear: this.graduationYear(),
+      });
+      this.exportDone.set(
+        `${members.length} ${members.length === 1 ? 'member' : 'members'} saved to ${file}.`,
+      );
+    } catch (error) {
+      this.exportError.set(
+        error instanceof ApiError
+          ? error.message === NOT_CONFIRMED
+            ? 'Nothing was exported, as you did not confirm it was you.'
+            : error.message
+          : SOMETHING_WENT_WRONG,
+      );
+    } finally {
+      this.exporting.set(false);
+      done();
     }
   }
 
