@@ -1,0 +1,78 @@
+.audit-log {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 1rem 0 2rem;
+}
+
+.intro {
+  color: var(--color-text-muted);
+}
+
+// The three filters side by side on a computer, one under another on a phone.
+.toolbar {
+  display: grid;
+  gap: 0.75rem 1rem;
+  margin: 1rem 0 0.5rem;
+
+  @media (min-width: 48rem) {
+    grid-template-columns: repeat(3, 1fr);
+    align-items: end;
+  }
+}
+
+.filter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+
+  label {
+    font-weight: 600;
+  }
+}
+
+.actions-row {
+  margin: 0.25rem 0;
+}
+
+.count {
+  margin: 0.75rem 0;
+  color: var(--color-text-muted);
+}
+
+.actor,
+.action,
+.about {
+  overflow-wrap: anywhere;
+}
+
+// Each part of a cell on its own line: an admin's email, a subject, each detail.
+.line,
+.muted {
+  display: block;
+}
+
+.muted {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.actions {
+  margin-top: 1rem;
+}
+
+// On a phone, the time, admin and action, with the subject and details under the action.
+@media (max-width: calc(48rem - 0.02px)) {
+  .wide-only {
+    display: none;
+  }
+}
+
+@media (min-width: 48rem) {
+  .narrow-only {
+    display: none;
+  }
+}

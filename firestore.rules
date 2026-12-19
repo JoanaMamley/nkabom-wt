@@ -91,9 +91,13 @@ service cloud.firestore {
     }
 
     // auditLog/{entryId}: admin actions (FR-8.3). Only the Worker adds entries, and no one
-    // can edit or delete them from the app. Admins get read access for the viewer in NKB-406.
+    // can add, edit or delete them from the app. Admins read them on the Audit log page (NKB-406)
+    // a page at a time: a query must ask for at most 100 entries, so no one reads the whole log,
+    // which only grows, in one go.
     match /auditLog/{entryId} {
-      allow read, write: if false;
+      allow get: if isAdmin();
+      allow list: if isAdmin() && request.query.limit <= 100;
+      allow write: if false;
     }
 
     // emailVerifications/{uid}: when the account was last sent a verification email (NKB-202).

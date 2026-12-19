@@ -318,7 +318,7 @@ export class MembersPage implements OnInit {
     const now = Date.now();
     for (const path of paths) {
       const link = this.photos().get(path);
-      // An imported member (NKB-405) may have no photo yet.
+      // A record without a photo has nothing to fetch.
       if (!path || this.fetching.has(path) || (link && now - link.at < PHOTO_LINK_MS)) {
         continue;
       }

@@ -1,0 +1,170 @@
+<section class="audit-log">
+  <h1>Audit log</h1>
+  <p class="intro">
+    Everything admins have done on Nkabom, newest first. Entries are kept as they were made: no one
+    can change or delete them.
+  </p>
+
+  <!-- The filters are for admins; anyone else is told so below. -->
+  @if (state() !== 'denied') {
+    <div class="toolbar" role="search">
+      <div class="filter">
+        <label for="actor-filter">Admin</label>
+        <p-select
+          inputId="actor-filter"
+          [options]="actorOptions()"
+          optionLabel="label"
+          optionValue="value"
+          placeholder="All admins"
+          [showClear]="true"
+          [filter]="actorOptions().length > 10"
+          [ngModel]="actor()"
+          (ngModelChange)="setActor($event)"
+          appendTo="body"
+          [fluid]="true"
+        />
+      </div>
+      <div class="filter">
+        <label for="action-filter">Action</label>
+        <p-select
+          inputId="action-filter"
+          [options]="actionOptions"
+          optionLabel="label"
+          optionValue="value"
+          placeholder="All actions"
+          [showClear]="true"
+          [ngModel]="action()"
+          (ngModelChange)="setAction($event)"
+          appendTo="body"
+          [fluid]="true"
+        />
+      </div>
+      <div class="filter">
+        <label for="date-filter">Dates</label>
+        <p-datepicker
+          inputId="date-filter"
+          selectionMode="range"
+          dateFormat="dd/mm/yy"
+          placeholder="All dates"
+          [maxDate]="today"
+          [readonlyInput]="true"
+          [showIcon]="true"
+          iconDisplay="input"
+          [showClear]="true"
+          [ngModel]="range()"
+          (ngModelChange)="setRange($event)"
+          (onClose)="closeRange()"
+          appendTo="body"
+          [fluid]="true"
+        />
+      </div>
+    </div>
+
+    @if (filtered()) {
+      <div class="actions-row">
+        <button type="button" class="link" (click)="clearFilters()">Clear filters</button>
+      </div>
+    }
+  }
+
+  @switch (state()) {
+    @case ('loading') {
+      <p>Loading the audit log…</p>
+    }
+    @case ('denied') {
+      <p>Only admins can see the audit log. If you are an admin, log in again.</p>
+    }
+    @case ('error') {
+      <p class="form-error" role="alert">{{ loadError() }}</p>
+      <div class="actions">
+        <button type="button" (click)="load()">Try again</button>
+      </div>
+    }
+    @case ('ready') {
+      <p class="count" role="status">
+        @if (entries().length === 0) {
+          {{ filtered() ? 'No entries match.' : 'No entries yet.' }}
+        } @else {
+          {{ hasMore() ? 'The latest' : '' }} {{ entries().length }}
+          {{ entries().length === 1 ? 'entry' : 'entries' }}.
+        }
+      </p>
+
+      @if (entries().length > 0) {
+        <p-table [value]="entries()" dataKey="id" [tableStyle]="{ width: '100%' }">
+          <ng-template #header>
+            <tr>
+              <th scope="col">When</th>
+              <th scope="col">Admin</th>
+              <th scope="col">Action</th>
+              <th scope="col" class="wide-only">About</th>
+              <th scope="col" class="wide-only">Details</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-entry>
+            <tr>
+              <td class="nowrap">
+                @if (entry.at) {
+                  <time [attr.datetime]="entry.at.toISOString()">
+                    {{ entry.at | date: 'd MMM y' }}<br />{{ entry.at | date: 'HH:mm' }}
+                  </time>
+                }
+              </td>
+              <td class="actor">
+                {{ actorName(entry) }}
+                @if (entry.actor.name && entry.actor.email) {
+                  <span class="muted wide-only">{{ entry.actor.email }}</span>
+                }
+              </td>
+              <td class="action">
+                {{ actionText(entry) }}
+                <!-- On a phone the subject and details go under the action. -->
+                <span class="narrow-only muted">
+                  @if (subject(entry); as about) {
+                    <ng-container
+                      *ngTemplateOutlet="subjectTemplate; context: { $implicit: about }"
+                    />
+                  }
+                  @for (line of details(entry); track $index) {
+                    <span class="line">{{ line }}</span>
+                  }
+                </span>
+              </td>
+              <td class="wide-only about">
+                @if (subject(entry); as about) {
+                  <ng-container
+                    *ngTemplateOutlet="subjectTemplate; context: { $implicit: about }"
+                  />
+                }
+              </td>
+              <td class="wide-only">
+                @for (line of details(entry); track $index) {
+                  <span class="line">{{ line }}</span>
+                }
+              </td>
+            </tr>
+          </ng-template>
+        </p-table>
+
+        <ng-template #subjectTemplate let-about>
+          @if (about.link) {
+            <a class="line" [routerLink]="about.link">{{ about.text }}</a>
+          } @else {
+            <span class="line">{{ about.text }}</span>
+          }
+        </ng-template>
+      }
+
+      @if (hasMore()) {
+        <div class="actions">
+          <button type="button" [disabled]="loadingMore()" (click)="showMore()">
+            {{ loadingMore() ? 'Loading…' : 'Show more' }}
+          </button>
+        </div>
+      }
+      @if (moreError()) {
+        <p class="form-error" role="alert">More entries could not be loaded. Try again.</p>
+      }
+    }
+  }
+</section>

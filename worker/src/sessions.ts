@@ -1,3 +1,4 @@
+import { recordAudit } from './audit';
 import type { User } from './auth';
 import type { Env } from './env';
 import { getDocument, runTransaction, type Fields } from './firestore';
@@ -11,6 +12,11 @@ import { ADMIN_ROLES } from './roles';
 // allows is refused, as is an admin sign-in older than the admin maximum. The app calls GET /v1/me
 // while someone is using it, so app use that only reads Firestore still counts as activity. The
 // Firestore rules make the same checks for admin reads.
+//
+// An admin's login is recorded in the audit log (FR-8.3, admin.login) on their sign-in's first
+// call, which the app makes at once (GET /v1/me), in the same transaction that first records the
+// sign-in here, so each is recorded once, however many calls arrive together. Confirming it is
+// them before a sensitive change (NKB-213) is a new sign-in, so it is recorded too.
 
 const MINUTE = 60;
 const HOUR = 60 * MINUTE;
@@ -77,10 +83,14 @@ export async function touchSession(
     // In a transaction, so two sign-ins writing at once both keep their times.
     await runTransaction(env, async (tx) => {
       const [current] = await tx.getAll(path);
-      const kept = Object.entries(signIns(current)).filter(
+      const known = signIns(current);
+      const kept = Object.entries(known).filter(
         ([, at]) => now - at.getTime() <= MEMBER_LIMITS.idleSeconds * 1000,
       );
       tx.set(path, { signIns: { ...Object.fromEntries(kept), [key]: new Date(now) } });
+      if (!(key in known) && ADMIN_ROLES.includes(role)) {
+        recordAudit(tx, user, 'admin.login', null, { method: user.signInProvider });
+      }
     });
   }
   return { idleSeconds: limits.idleSeconds, expiresAt };

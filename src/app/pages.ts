@@ -147,16 +147,6 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       { label: 'Deletion requests', link: '/admin/deletion-requests', icon: 'pi-trash' },
       { label: 'Members', link: '/admin/members', icon: 'pi-id-card' },
       {
-        label: 'Import members',
-        link: '/admin/import',
-        icon: 'pi-upload',
-        planned: {
-          summary:
-            'Bring in the old alumni spreadsheet, with a preview and a report of any problems before anything is saved.',
-          stories: ['NKB-405'],
-        },
-      },
-      {
         label: 'Mentorships',
         link: '/admin/mentorships',
         icon: 'pi-sitemap',
@@ -166,16 +156,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         },
       },
       { label: 'Constitution versions', link: '/admin/constitution', icon: 'pi-file-edit' },
-      {
-        label: 'Audit log',
-        link: '/admin/audit-log',
-        icon: 'pi-history',
-        planned: {
-          summary:
-            'A record of what each admin has done on the site, to search by admin, action and date.',
-          stories: ['NKB-406'],
-        },
-      },
+      { label: 'Audit log', link: '/admin/audit-log', icon: 'pi-history' },
       {
         label: 'Settings',
         link: '/admin/settings',

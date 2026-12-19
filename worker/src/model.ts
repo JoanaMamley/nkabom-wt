@@ -102,13 +102,13 @@ export interface MemberProfile {
   status: MemberStatus;
   /**
    * When the member ticked their consent to the privacy notice at registration (FR-2.7). Every
-   * registration has it; a member brought in by the import (NKB-405) has not consented yet.
+   * registration has it; the app shows a record without it as not yet agreed.
    */
   privacyConsentAt?: Date;
   /**
    * The constitution version the member accepted (FR-6.8): its document ID in
-   * constitutionVersions, its version number as published, and when. Missing for an imported
-   * member who has not accepted one yet. NKB-703 changes these when a member accepts a later
+   * constitutionVersions, its version number as published, and when. Missing for a member who
+   * has not accepted one yet. NKB-703 changes these when a member accepts a later
    * version.
    */
   constitutionVersionId?: string;

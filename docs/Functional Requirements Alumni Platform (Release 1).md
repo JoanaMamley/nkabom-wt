@@ -69,7 +69,6 @@ Functional requirements, Release 1. 17 October 2026.
 - **FR-3.4** Admins can sort and paginate the list.
 - **FR-3.5** Admins can view a member's full profile.
 - **FR-3.6** Admins can export the member list to CSV or Excel. Exports are recorded in an audit log.
-- **FR-3.7** Admins can import the existing Excel sheet to seed the database, with a preview and error report before committing. Imported members who are approved get their birthday events created (FR-4.6).
 - **FR-3.8** Admins can edit or deactivate a member's record, and every such change is logged with the admin's identity and a timestamp.
 - **FR-3.9** The dashboard shows summary counts: total members, students versus graduates, members per graduation year, and pending registrations.
 
@@ -82,7 +81,7 @@ Functional requirements, Release 1. 17 October 2026.
 - **FR-4.3** Members born on 29 February have their event repeat on the last day of February.
 - **FR-4.4** The system updates the event when a member's name or date of birth changes, and deletes it when a member is deactivated, deleted, or has their data removed.
 - **FR-4.5** The system stores each member's calendar event ID and sync status, retries failed calls, and alerts a Primary Admin if syncing keeps failing.
-- **FR-4.6** The calendar is owned by a project Google service account. A Primary Admin can trigger a full re-sync. Bulk creation, such as after the Excel import, runs in small paced batches with retries to stay within the API's rate limits.
+- **FR-4.6** The calendar is owned by a project Google service account. A Primary Admin can trigger a full re-sync. Bulk creation, such as a full re-sync, runs in small paced batches with retries to stay within the API's rate limits.
 - **FR-4.7** When an admin is created, their Google account email is added to the calendar's sharing list with read-only access, and removed when they are deactivated or deleted.
 - **FR-4.8** A new admin sees a short guide for setting their own Google Calendar reminder time. Admins mute or change birthday reminders in Google Calendar, so the site has no birthday on/off toggle.
 - **FR-4.9** Birthday reminders are for the admins only. The system never sends a birthday message to the member.
@@ -174,6 +173,8 @@ Voting, the opportunities board, events and announcements, success stories and s
 ## Out of scope
 
 Sign in with Apple. It needs a paid Apple Developer account, which the cost target does not allow. iPhone users sign in with email and password, or Google.
+
+Importing the old alumni Excel sheet, formerly FR-3.7. The developer removed it in December 2026, so there is no FR-3.7.
 
 ## Open decisions
 

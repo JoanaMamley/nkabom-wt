@@ -29,6 +29,22 @@ function writeName(write: EncodedWrite): string {
 }
 
 /**
+ * Whether the write records sign-in activity (sessions.ts): the sign-in's time, or the audit entry
+ * of an admin's login that the first call of a sign-in adds with it.
+ */
+function isSignInActivity(write: EncodedWrite): boolean {
+  const name = writeName(write);
+  const action = write.update?.fields?.['action'];
+  return (
+    /\/documents\/sessions\//.test(name) ||
+    (/\/documents\/auditLog\//.test(name) &&
+      action !== undefined &&
+      'stringValue' in action &&
+      action.stringValue === 'admin.login')
+  );
+}
+
+/**
  * Firestore's REST API in memory, for tests: document reads, batchGet, transactions and commits,
  * with the preconditions, server times and error answers the Firestore emulator gives. A commit
  * applies all its writes or none. Documents are held decoded, keyed by path such as users/ama.
@@ -38,10 +54,21 @@ export class FakeFirestore {
   /** The writes of each successful commit, as sent. */
   readonly commits: EncodedWrite[][] = [];
 
-  /** The commits apart from those recording sign-in activity (sessions.ts), which most calls make. */
+  /**
+   * The commits apart from those recording sign-in activity (sessions.ts), which most calls make,
+   * with an admin's login entry on a sign-in's first call.
+   */
   get dataCommits(): EncodedWrite[][] {
-    return this.commits.filter(
-      (writes) => !writes.every((write) => /\/documents\/sessions\//.test(writeName(write))),
+    return this.commits.filter((writes) => !writes.every(isSignInActivity));
+  }
+
+  /**
+   * The audit log's entries, as [path, entry], apart from admins' logins, which the first call of
+   * each sign-in in a test records (sessions.ts) and sessions.spec.ts checks.
+   */
+  auditLog(): [string, Fields][] {
+    return [...this.docs].filter(
+      ([path, entry]) => path.startsWith('auditLog/') && entry['action'] !== 'admin.login',
     );
   }
   /** How many commits to answer ABORTED, as when a transaction clashes with another. */

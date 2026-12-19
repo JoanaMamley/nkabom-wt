@@ -59,9 +59,7 @@ function exportMembers(body: unknown, uid = 'kofi', extra: Record<string, unknow
 }
 
 function auditEntries() {
-  return [...firestore.docs]
-    .filter(([path]) => path.startsWith('auditLog/'))
-    .map(([, entry]) => entry);
+  return firestore.auditLog().map(([, entry]) => entry);
 }
 
 const FILTERS = { status: 'active', graduationYear: 2020, searched: true };

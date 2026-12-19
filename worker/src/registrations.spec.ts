@@ -88,9 +88,7 @@ function emails() {
 }
 
 function auditEntries() {
-  return [...firestore.docs]
-    .filter(([path]) => path.startsWith('auditLog/'))
-    .map(([, entry]) => entry);
+  return firestore.auditLog().map(([, entry]) => entry);
 }
 
 describe('GET /v1/registrations (FR-2.9)', () => {
