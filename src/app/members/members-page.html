@@ -77,7 +77,30 @@
         @if (refreshError()) {
           <span class="form-error" role="alert">The list could not be refreshed.</span>
         }
+        <!-- FR-3.6: the members on show, every page of them, as a file. -->
+        <button
+          type="button"
+          class="link"
+          aria-haspopup="menu"
+          [disabled]="exporting() || shown().length === 0"
+          (click)="exportMenu.toggle($event)"
+        >
+          {{ exporting() ? 'Exporting…' : 'Export' }}
+        </button>
+        <p-menu
+          #exportMenu
+          [model]="exportItems"
+          [popup]="true"
+          appendTo="body"
+          ariaLabel="Export the members on show"
+        />
       </div>
+      @if (exportDone(); as message) {
+        <p class="export-message" role="status">{{ message }}</p>
+      }
+      @if (exportError(); as message) {
+        <p class="form-error export-message" role="alert">{{ message }}</p>
+      }
 
       <p-table
         [value]="page()"

@@ -1,8 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { ApiError } from '../core/api';
+import { MAX_EXPORT_MEMBERS, MemberExport, TOO_MANY_TO_EXPORT } from '../core/member-export';
 import { type Member, MemberListView, Members } from '../core/members';
 import type { MemberStatus } from '../core/profile';
+import { NOT_CONFIRMED } from '../core/recent-sign-in';
 import { MembersPage } from './members-page';
 
 describe('MembersPage (NKB-401)', () => {
@@ -23,17 +26,23 @@ describe('MembersPage (NKB-401)', () => {
     updatedAt: new Date(2026, 10, 2, 9, i),
   }));
   const members = { list: vi.fn(), photoUrl: vi.fn(), view: vi.fn() };
+  const memberExport = { download: vi.fn() };
   let view: MemberListView;
 
   beforeEach(() => {
     members.list.mockReset().mockResolvedValue(all);
+    memberExport.download.mockReset().mockResolvedValue('nkabom-members-2026-12-19.xlsx');
     view = new MemberListView();
     members.view.mockReset().mockImplementation(async () => view);
     members.photoUrl
       .mockReset()
       .mockImplementation(async (path: string) => `https://worker.test/${path}?sig=x`);
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: Members, useValue: members }],
+      providers: [
+        provideRouter([]),
+        { provide: Members, useValue: members },
+        { provide: MemberExport, useValue: memberExport },
+      ],
     });
   });
 
@@ -254,5 +263,86 @@ describe('MembersPage (NKB-401)', () => {
     const { text } = await render();
 
     expect(text()).toContain('Only admins can see the members list');
+  });
+
+  describe('export (FR-3.6, NKB-404)', () => {
+    const exportButton = (page: HTMLElement) =>
+      [...page.querySelectorAll<HTMLButtonElement>('.count button')].find((button) =>
+        button.textContent!.includes('Export'),
+      )!;
+
+    /** Opens the Export menu and picks a choice from it. */
+    async function choose(page: HTMLElement, settle: () => Promise<void>, label: string) {
+      exportButton(page).click();
+      await settle();
+      const item = [...document.querySelectorAll<HTMLElement>('.p-menu-item-link')].find((link) =>
+        link.textContent!.includes(label),
+      );
+      expect(item).toBeDefined();
+      item!.click();
+      await settle();
+    }
+
+    it('exports every member on show, all pages, in the list order, as Excel', async () => {
+      const { page, settle, text, fixture } = await render();
+      fixture.componentInstance['setStatus']('pending');
+      await settle();
+
+      await choose(page, settle, 'Excel');
+
+      expect(memberExport.download).toHaveBeenCalledTimes(1);
+      const [exported, format, filters] = memberExport.download.mock.calls[0];
+      expect(format).toBe('xlsx');
+      expect(filters).toEqual({ search: '', status: 'pending', graduationYear: null });
+      // The 15 pending members, newest first, as the list shows them.
+      expect(exported).toHaveLength(15);
+      expect(exported.every((member: Member) => member.status === 'pending')).toBe(true);
+      expect(exported[0].uid).toBe('m56');
+      expect(text()).toContain('15 members saved to nkabom-members-2026-12-19.xlsx.');
+    });
+
+    it('exports as CSV', async () => {
+      const { page, settle } = await render();
+
+      await choose(page, settle, 'CSV');
+
+      expect(memberExport.download.mock.calls[0][0]).toHaveLength(60);
+      expect(memberExport.download.mock.calls[0][1]).toBe('csv');
+    });
+
+    it('says to narrow the list, without asking anything, when it holds too many to export', async () => {
+      const many = Array.from({ length: MAX_EXPORT_MEMBERS + 1 }, (_, i) => ({
+        ...all[0],
+        uid: `x${i}`,
+      }));
+      members.list.mockResolvedValue(many);
+      const { page, settle, text } = await render();
+
+      await choose(page, settle, 'CSV');
+
+      expect(memberExport.download).not.toHaveBeenCalled();
+      expect(text()).toContain(TOO_MANY_TO_EXPORT);
+    });
+
+    it('cannot export when no member matches', async () => {
+      const { page, type } = await render();
+      await type('nobody at all');
+
+      expect(exportButton(page).disabled).toBe(true);
+    });
+
+    it('says so when the export is refused, and that nothing was exported if not confirmed', async () => {
+      const { page, settle, text } = await render();
+      memberExport.download.mockRejectedValueOnce(new ApiError(403, NOT_CONFIRMED));
+
+      await choose(page, settle, 'CSV');
+      expect(text()).toContain('Nothing was exported, as you did not confirm it was you.');
+
+      memberExport.download.mockRejectedValueOnce(new ApiError(500, 'Something went wrong'));
+      await choose(page, settle, 'CSV');
+      expect(page.querySelector('.export-message[role="alert"]')!.textContent).toContain(
+        'Something went wrong',
+      );
+    });
   });
 });

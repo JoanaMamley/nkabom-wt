@@ -38,6 +38,29 @@ export async function lookupAccountByEmail(env: Env, email: string): Promise<Aut
   return firstAccount(await post(env, ':lookup', { email: [email] }));
 }
 
+/** How many accounts one lookup may ask for, as Firebase's Admin SDK allows (getUsers). */
+const LOOKUP_BATCH = 100;
+
+/**
+ * The email address of each of these accounts, by user ID, for the member export (NKB-404). Reads
+ * Firebase Auth, not Firestore, so it costs none of the free plan's daily reads. An account that
+ * is gone, or has no email, is left out.
+ */
+export async function lookupEmails(env: Env, uids: string[]): Promise<Map<string, string>> {
+  const emails = new Map<string, string>();
+  for (let start = 0; start < uids.length; start += LOOKUP_BATCH) {
+    const { users = [] } = (await post(env, ':lookup', {
+      localId: uids.slice(start, start + LOOKUP_BATCH),
+    })) as { users?: { localId: string; email?: string }[] };
+    for (const { localId, email } of users) {
+      if (email) {
+        emails.set(localId, email);
+      }
+    }
+  }
+  return emails;
+}
+
 /**
  * Creates an email and password account with its address marked verified, as the Worker and the
  * rules require (NKB-202), and returns its user ID. For admins (NKB-208), who set their own

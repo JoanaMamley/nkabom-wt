@@ -20,6 +20,7 @@ import type { Env } from './env';
 import { sendEmail } from './email';
 import { HttpError, json } from './http';
 import { type JobMessage, queueScheduledTasks, runJobMessages } from './jobs';
+import { exportMembers } from './member-export';
 import { deactivateMember, editMember, reactivateMember } from './member-records';
 import { editProfile, register } from './members';
 import { resetPassword, sendPasswordResetEmail, setFirstPassword } from './password-reset';
@@ -85,6 +86,12 @@ async function route(request: Request, env: Env): Promise<Response> {
     return decision[2] === 'approve'
       ? approveRegistration(env, account, decision[1])
       : rejectRegistration(request, env, account, decision[1]);
+  }
+  // FR-3.6: an admin exports the members list (member-export.ts). Before the member routes, whose
+  // pattern "export" would fit.
+  if (pathname === '/v1/members/export') {
+    allow(request, 'POST');
+    return exportMembers(request, env, await requireAccount(request, env));
   }
   // FR-3.8: an admin edits a member's record (PATCH), or deactivates or reactivates them (POST
   // to .../deactivate or .../reactivate), at /v1/members/{uid} (member-records.ts).
