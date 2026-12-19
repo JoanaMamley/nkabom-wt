@@ -1,5 +1,12 @@
+import { TestBed } from '@angular/core/testing';
+
+import { Accounts } from './accounts';
+import { Api } from './api';
+import { FIRESTORE_LOADER } from './firebase';
 import {
   filterMembers,
+  LIST_MAX_AGE_MS,
+  Members,
   graduationYears,
   type Member,
   matchesName,
@@ -184,5 +191,84 @@ describe('the members list (NKB-401)', () => {
       sortMembers(all, 'name', 1);
       expect(uids(all)).toEqual(['esi', 'ama', 'abena']);
     });
+  });
+});
+
+describe('Members keeps the list (NKB-402)', () => {
+  let uid = 'kofi';
+  let service: Members;
+  let readAll: ReturnType<typeof vi.fn>;
+  let readOne: ReturnType<typeof vi.fn>;
+  const ama = member('ama');
+  const esi = member('esi', { firstNames: 'Esi' });
+
+  beforeEach(() => {
+    uid = 'kofi';
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: Accounts, useValue: { currentUser: async () => (uid ? { uid } : null) } },
+        { provide: Api, useValue: {} },
+        { provide: FIRESTORE_LOADER, useValue: vi.fn() },
+      ],
+    });
+    service = TestBed.inject(Members);
+    // The Firestore reads themselves, which need the SDK.
+    const internals = service as unknown as Record<string, unknown>;
+    readAll = vi.fn(async () => [ama, esi]);
+    readOne = vi.fn();
+    internals['readAll'] = readAll;
+    internals['readOne'] = readOne;
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('reads the list once for a few minutes, and again when fresh is asked for', async () => {
+    await service.list();
+    expect(await service.list()).toEqual([ama, esi]);
+    expect(readAll).toHaveBeenCalledTimes(1);
+
+    await service.list(true);
+    expect(readAll).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads it again once it is older than the limit', async () => {
+    const now = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(now);
+    await service.list();
+
+    vi.spyOn(Date, 'now').mockReturnValue(now + LIST_MAX_AGE_MS + 1);
+    await service.list();
+
+    expect(readAll).toHaveBeenCalledTimes(2);
+  });
+
+  it('never gives one sign-in the list read for another', async () => {
+    await service.list();
+    uid = 'efua';
+    await service.list();
+
+    expect(readAll).toHaveBeenCalledTimes(2);
+  });
+
+  it('puts a member as just read into the kept list, or takes them out once gone', async () => {
+    await service.list();
+
+    readOne.mockResolvedValue({ ...esi, surname: 'Owusu', email: 'esi@example.com' });
+    await service.get('esi');
+    expect((await service.list()).find(({ uid }) => uid === 'esi')?.surname).toBe('Owusu');
+
+    readOne.mockResolvedValue(null);
+    await service.get('ama');
+    expect((await service.list()).map(({ uid }) => uid)).toEqual(['esi']);
+    expect(readAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps how the admin left the list, but not for the next sign-in', async () => {
+    const view = await service.view();
+    view.search.set('ama');
+
+    expect(await service.view()).toBe(view);
+    uid = 'efua';
+    expect((await service.view()).search()).toBe('');
   });
 });

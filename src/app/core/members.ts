@@ -1,18 +1,56 @@
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, signal } from '@angular/core';
 
+import { Accounts } from './accounts';
 import { Api } from './api';
 import { FIRESTORE_LOADER } from './firebase';
-import { type MemberRecord, type MemberStatus, toMemberRecord } from './profile';
+import {
+  type MemberDetails,
+  type MemberRecord,
+  type MemberStatus,
+  toMemberRecord,
+} from './profile';
 
 // Every member's record, for admins (FR-3.2 to FR-3.4, NKB-401). The rules let admins read the
 // whole members collection (firestore.rules), so the app reads it in one go and searches,
-// filters, sorts and pages in the browser: 1,000 members is 1,000 document reads each time the
-// page opens, well within the free plan's 50,000 a day, and every search after that costs
-// nothing. Changes go through the Worker (NKB-402).
+// filters, sorts and pages in the browser: 1,000 members is 1,000 document reads, and every
+// search after that costs nothing. The list is kept for a few minutes (LIST_MAX_AGE_MS), so an
+// admin going from the list to a member's record and back (NKB-402) does not read it all again:
+// at 1,000 reads a time, the free plan's 50,000 a day would otherwise go fast. Changes go through
+// the Worker (worker/src/member-records.ts, NKB-402).
+
+/** How long the list is kept before it is read again; the page's Refresh reads it at once. */
+export const LIST_MAX_AGE_MS = 5 * 60 * 1000;
 
 /** A member's record with its user ID. */
 export interface Member extends MemberRecord {
   uid: string;
+}
+
+/**
+ * A member's full record (FR-3.5, NKB-402): their profile with the account's email, and when
+ * each step happened. A time is null when that step has not happened, and the constitution null
+ * for a member who has not accepted one, as one brought in by the import (NKB-405).
+ */
+export interface MemberDetail extends Member {
+  email: string | null;
+  privacyConsentAt: Date | null;
+  constitutionVersion: string | null;
+  constitutionAcceptedAt: Date | null;
+  approvedAt: Date | null;
+  rejectedAt: Date | null;
+  deactivatedAt: Date | null;
+  reactivatedAt: Date | null;
+}
+
+/** What PATCH /v1/members/{uid} answers: the fields that differed and were saved. */
+export interface MemberEdit {
+  uid: string;
+  changed: string[];
+}
+
+/** A Firestore Timestamp, as the app's reads give it. */
+interface Timestamp {
+  toDate(): Date;
 }
 
 /** Every status, in the order the status filter lists them. */
@@ -22,6 +60,23 @@ export const MEMBER_STATUSES: readonly MemberStatus[] = [
   'rejected',
   'deactivated',
 ];
+
+/** Each status as admins see it, on the list and the record. */
+export const STATUS_LABELS: Record<MemberStatus, string> = {
+  pending: 'Pending',
+  active: 'Active',
+  rejected: 'Rejected',
+  deactivated: 'Deactivated',
+};
+
+/** The colour of each status's PrimeNG tag. */
+export const STATUS_SEVERITIES: Record<MemberStatus, 'warn' | 'success' | 'danger' | 'secondary'> =
+  {
+    pending: 'warn',
+    active: 'success',
+    rejected: 'danger',
+    deactivated: 'secondary',
+  };
 
 /** The columns the list sorts by. Name sorts by surname, then first names. */
 export type MemberSortField =
@@ -37,13 +92,83 @@ export interface MemberFilters {
   graduationYear: number | null;
 }
 
+/** Rows a page of the list shows at first. */
+export const LIST_ROWS = 25;
+
+/**
+ * How the admin left the members list: the search, filters, order and page, so coming back from
+ * a member's record finds it as it was. Kept for the signed-in admin only.
+ */
+export class MemberListView {
+  readonly search = signal('');
+  readonly status = signal<MemberStatus | null>(null);
+  readonly graduationYear = signal<number | null>(null);
+  readonly sortField = signal<MemberSortField>('createdAt');
+  readonly sortOrder = signal<SortOrder>(-1);
+  readonly first = signal(0);
+  readonly rows = signal(LIST_ROWS);
+}
+
+/** The list as last read, whose sign-in it was read for, and when. */
+interface Cached {
+  owner: string;
+  at: number;
+  members: Member[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class Members {
+  private readonly accounts = inject(Accounts);
   private readonly api = inject(Api);
   private readonly loadFirestore = inject(FIRESTORE_LOADER);
 
-  /** Every member, of any status, in no particular order. */
-  async list(): Promise<Member[]> {
+  private cached: Cached | null = null;
+  private viewOwner: string | null = null;
+  private currentView = new MemberListView();
+
+  /**
+   * Every member, of any status, in no particular order: as read in the last few minutes, unless
+   * fresh is asked for. A list read for another sign-in is never given, so nothing one admin
+   * read stays for whoever signs in next on the device.
+   */
+  async list(fresh = false): Promise<Member[]> {
+    const owner = (await this.accounts.currentUser())?.uid ?? '';
+    const cached = this.cached;
+    if (
+      !fresh &&
+      cached?.owner === owner &&
+      owner !== '' &&
+      Date.now() - cached.at < LIST_MAX_AGE_MS
+    ) {
+      return cached.members;
+    }
+    const members = await this.readAll();
+    this.cached = { owner, at: Date.now(), members };
+    return members;
+  }
+
+  /** How the signed-in admin left the list; a fresh one for anyone else. */
+  async view(): Promise<MemberListView> {
+    const owner = (await this.accounts.currentUser())?.uid ?? null;
+    if (owner !== this.viewOwner) {
+      this.viewOwner = owner;
+      this.currentView = new MemberListView();
+    }
+    return this.currentView;
+  }
+
+  /**
+   * One member's full record, or null if there is no such member (FR-3.5). The kept list takes
+   * the record as read, so it shows any change made to it.
+   */
+  async get(uid: string): Promise<MemberDetail | null> {
+    const detail = await this.readOne(uid);
+    this.keep(uid, detail);
+    return detail;
+  }
+
+  /** Every member, from Firestore. */
+  private async readAll(): Promise<Member[]> {
     const [firestore, { collection, getDocs }] = await Promise.all([
       this.loadFirestore(),
       import('./firestore'),
@@ -51,6 +176,68 @@ export class Members {
     const snapshot = await getDocs(collection(firestore, 'members'));
     // The document ID last, so no stored field can stand in for it.
     return snapshot.docs.map((member) => ({ ...toMemberRecord(member.data()), uid: member.id }));
+  }
+
+  /** One member's full record, from Firestore. */
+  private async readOne(uid: string): Promise<MemberDetail | null> {
+    const [firestore, { doc, getDoc }] = await Promise.all([
+      this.loadFirestore(),
+      import('./firestore'),
+    ]);
+    const [member, user] = await Promise.all([
+      getDoc(doc(firestore, 'members', uid)),
+      getDoc(doc(firestore, 'users', uid)),
+    ]);
+    if (!member.exists()) {
+      return null;
+    }
+    const data = member.data();
+    const time = (field: string) => (data[field] as Timestamp | undefined)?.toDate() ?? null;
+    const email = user.exists() ? user.data()['email'] : null;
+    return {
+      ...toMemberRecord(data),
+      uid,
+      email: typeof email === 'string' ? email : null,
+      privacyConsentAt: time('privacyConsentAt'),
+      constitutionVersion:
+        typeof data['constitutionVersion'] === 'string' ? data['constitutionVersion'] : null,
+      constitutionAcceptedAt: time('constitutionAcceptedAt'),
+      approvedAt: time('approvedAt'),
+      rejectedAt: time('rejectedAt'),
+      deactivatedAt: time('deactivatedAt'),
+      reactivatedAt: time('reactivatedAt'),
+    };
+  }
+
+  /**
+   * Puts a member as just read into the kept list, or takes them out if they are gone, so the
+   * list shows each change an admin makes without reading it all again.
+   */
+  private keep(uid: string, member: Member | null): void {
+    const cached = this.cached;
+    if (!cached) {
+      return;
+    }
+    const others = cached.members.filter((kept) => kept.uid !== uid);
+    this.cached = { ...cached, members: member ? [...others, member] : others };
+  }
+
+  /**
+   * Changes a member's details, any but the photo (FR-3.8, NKB-402). The Worker saves those that
+   * differ and records the change in the audit log.
+   */
+  edit(uid: string, changes: Partial<Omit<MemberDetails, 'photoPath'>>): Promise<MemberEdit> {
+    return this.api.patch(`/v1/members/${uid}`, changes);
+  }
+
+  /** Deactivates an active member, which takes them out of the directory (FR-3.8). */
+  async deactivate(uid: string): Promise<void> {
+    await this.api.post(`/v1/members/${uid}/deactivate`);
+  }
+
+  /** Makes a deactivated member active again. */
+  async reactivate(uid: string): Promise<void> {
+    await this.api.post(`/v1/members/${uid}/reactivate`);
   }
 
   /** A short-lived link for showing a member's photo, which admins may see (NKB-115). */

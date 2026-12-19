@@ -34,12 +34,12 @@
 }
 
 .count {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  align-items: baseline;
   margin: 0.75rem 0;
   color: var(--color-text-muted);
-
-  button {
-    margin-left: 0.5rem;
-  }
 }
 
 .photo-cell {

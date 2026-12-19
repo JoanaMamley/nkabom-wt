@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
-import { type Member, Members } from '../core/members';
+import { type Member, MemberListView, Members } from '../core/members';
 import type { MemberStatus } from '../core/profile';
 import { MembersPage } from './members-page';
 
@@ -21,14 +22,19 @@ describe('MembersPage (NKB-401)', () => {
     createdAt: new Date(2026, 10, 2, 9, i),
     updatedAt: new Date(2026, 10, 2, 9, i),
   }));
-  const members = { list: vi.fn(), photoUrl: vi.fn() };
+  const members = { list: vi.fn(), photoUrl: vi.fn(), view: vi.fn() };
+  let view: MemberListView;
 
   beforeEach(() => {
     members.list.mockReset().mockResolvedValue(all);
+    view = new MemberListView();
+    members.view.mockReset().mockImplementation(async () => view);
     members.photoUrl
       .mockReset()
       .mockImplementation(async (path: string) => `https://worker.test/${path}?sig=x`);
-    TestBed.configureTestingModule({ providers: [{ provide: Members, useValue: members }] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: Members, useValue: members }],
+    });
   });
 
   async function render() {
@@ -39,9 +45,7 @@ describe('MembersPage (NKB-401)', () => {
     const text = () => page.textContent!.replace(/\s+/g, ' ');
     /** The names in the table, in order. */
     const names = () =>
-      [...page.querySelectorAll('tbody td.name')].map((cell) =>
-        cell.firstChild!.textContent!.trim(),
-      );
+      [...page.querySelectorAll('tbody td.name a')].map((link) => link.textContent!.trim());
     const settle = async () => {
       fixture.detectChanges();
       await fixture.whenStable();
@@ -90,6 +94,14 @@ describe('MembersPage (NKB-401)', () => {
     expect(text()).toContain('Civil engineer');
     expect(text()).toContain('2 Nov 2026');
     expect(text()).toContain('Deactivated');
+  });
+
+  it("links each name to the member's full record (NKB-402)", async () => {
+    const { page } = await render();
+    const link = page.querySelector<HTMLAnchorElement>('tbody td.name a')!;
+
+    expect(link.textContent!.trim()).toBe('Member59 Osei');
+    expect(link.getAttribute('href')).toBe('/admin/members/m59');
   });
 
   it('fetches photos for the rows on the page only', async () => {
@@ -157,6 +169,45 @@ describe('MembersPage (NKB-401)', () => {
 
     await sortBy('Name');
     expect(names()[0]).toBe('Member56 Owusu');
+  });
+
+  it('finds the list as the admin left it on coming back (NKB-402)', async () => {
+    const first = await render();
+    await first.type('member1');
+    first.fixture.destroy();
+
+    const { names, page, text } = await render();
+
+    expect(page.querySelector<HTMLInputElement>('#member-search')!.value).toBe('member1');
+    expect(names()).toHaveLength(11);
+    expect(text()).toContain('11 of 60 members match.');
+  });
+
+  it('reads the list again on Refresh, keeping the search', async () => {
+    const { type, page, names, settle } = await render();
+    await type('member1');
+    members.list.mockResolvedValue([...all, { ...all[0], uid: 'new', firstNames: 'Member100' }]);
+
+    [...page.querySelectorAll<HTMLButtonElement>('button')]
+      .find((b) => b.textContent!.trim() === 'Refresh')!
+      .click();
+    await settle();
+
+    expect(members.list).toHaveBeenLastCalledWith(true);
+    expect(names()).toHaveLength(12);
+  });
+
+  it('keeps the list on show when Refresh fails, and says so', async () => {
+    const { page, names, text, settle } = await render();
+    members.list.mockRejectedValue(new Error('offline'));
+
+    [...page.querySelectorAll<HTMLButtonElement>('button')]
+      .find((b) => b.textContent!.trim() === 'Refresh')!
+      .click();
+    await settle();
+
+    expect(names()).toHaveLength(25);
+    expect(text()).toContain('The list could not be refreshed.');
   });
 
   it('pages through the list', async () => {

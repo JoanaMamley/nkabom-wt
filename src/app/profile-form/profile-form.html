@@ -5,14 +5,14 @@
       pInputText
       id="first-names"
       formControlName="firstNames"
-      autocomplete="given-name"
+      [attr.autocomplete]="admin() ? 'off' : 'given-name'"
       [attr.maxlength]="maxTextLength"
       [invalid]="invalid('firstNames')"
       [attr.aria-invalid]="invalid('firstNames')"
       [attr.aria-describedby]="invalid('firstNames') ? 'first-names-error' : null"
     />
     @if (invalid('firstNames')) {
-      <p id="first-names-error" class="field-error">Enter your first name or names.</p>
+      <p id="first-names-error" class="field-error">Enter {{ whose() }} first name or names.</p>
     }
   </div>
 
@@ -22,14 +22,14 @@
       pInputText
       id="surname"
       formControlName="surname"
-      autocomplete="family-name"
+      [attr.autocomplete]="admin() ? 'off' : 'family-name'"
       [attr.maxlength]="maxTextLength"
       [invalid]="invalid('surname')"
       [attr.aria-invalid]="invalid('surname')"
       [attr.aria-describedby]="invalid('surname') ? 'surname-error' : null"
     />
     @if (invalid('surname')) {
-      <p id="surname-error" class="field-error">Enter your surname.</p>
+      <p id="surname-error" class="field-error">Enter {{ whose() }} surname.</p>
     }
   </div>
 
@@ -59,7 +59,9 @@
   </div>
 
   <div class="reg-field">
-    <span id="stage-label" class="label">Are you a student or working?</span>
+    <span id="stage-label" class="label">{{
+      admin() ? 'Student or working?' : 'Are you a student or working?'
+    }}</span>
     <p-selectbutton
       formControlName="stage"
       [options]="stageOptions"
@@ -87,7 +89,9 @@
       [attr.aria-describedby]="invalid('courseOrOccupation') ? 'course-error' : null"
     />
     @if (invalid('courseOrOccupation')) {
-      <p id="course-error" class="field-error">Enter your {{ courseLabel().toLowerCase() }}.</p>
+      <p id="course-error" class="field-error">
+        Enter {{ whose() }} {{ courseLabel().toLowerCase() }}.
+      </p>
     }
   </div>
 
@@ -107,51 +111,55 @@
     />
     <p class="hint" [class.field-error]="invalid('graduationYear')">
       @if (invalid('graduationYear')) {
-        Choose the year you finished, or expect to finish, tertiary education.
+        Choose the year {{ admin() ? 'they' : 'you' }} finished, or expect to finish, tertiary
+        education.
       } @else {
-        From tertiary education: the year you finished, or expect to.
+        From tertiary education: the year {{ admin() ? 'they' : 'you' }} finished, or expect to.
       }
     </p>
   </div>
 
-  <div class="reg-field">
-    <span id="photo-label" class="label">Profile photo</span>
-    <div class="photo">
-      @if (photoPreview(); as preview) {
-        <img [src]="preview" alt="Your chosen photo" class="photo-preview" />
-      } @else {
-        <span class="photo-preview photo-empty pi pi-user" aria-hidden="true"></span>
-      }
-      <p-fileupload
-        mode="basic"
-        [auto]="true"
-        [customUpload]="true"
-        (uploadHandler)="uploadPhoto($event)"
-        [accept]="photoTypes"
-        [maxFileSize]="maxPhotoBytes"
-        invalidFileTypeMessageSummary="{0}:"
-        invalidFileTypeMessageDetail="photos must be JPG, PNG or WebP."
-        invalidFileSizeMessageSummary="{0}:"
-        invalidFileSizeMessageDetail="photos must be 15 MB or smaller."
-        [chooseLabel]="photoPath() ? 'Change photo' : 'Choose photo'"
-        chooseIcon="pi-camera"
-        [disabled]="photoUploading()"
-      />
+  <!-- Not for an admin: only the member changes their photo (NKB-402). -->
+  @if (!admin()) {
+    <div class="reg-field">
+      <span id="photo-label" class="label">Profile photo</span>
+      <div class="photo">
+        @if (photoPreview(); as preview) {
+          <img [src]="preview" alt="Your chosen photo" class="photo-preview" />
+        } @else {
+          <span class="photo-preview photo-empty pi pi-user" aria-hidden="true"></span>
+        }
+        <p-fileupload
+          mode="basic"
+          [auto]="true"
+          [customUpload]="true"
+          (uploadHandler)="uploadPhoto($event)"
+          [accept]="photoTypes"
+          [maxFileSize]="maxPhotoBytes"
+          invalidFileTypeMessageSummary="{0}:"
+          invalidFileTypeMessageDetail="photos must be JPG, PNG or WebP."
+          invalidFileSizeMessageSummary="{0}:"
+          invalidFileSizeMessageDetail="photos must be 15 MB or smaller."
+          [chooseLabel]="photoPath() ? 'Change photo' : 'Choose photo'"
+          chooseIcon="pi-camera"
+          [disabled]="photoUploading()"
+        />
+      </div>
+      <p class="hint" role="status" [class.field-error]="photoError() || photoMissing()">
+        @if (photoUploading()) {
+          Uploading your photo…
+        } @else if (photoError(); as message) {
+          {{ message }}
+        } @else if (photoMissing()) {
+          Choose a photo of yourself.
+        } @else if (photoIsNew()) {
+          {{ editing() ? 'New photo uploaded. Save to keep it.' : 'Photo uploaded.' }}
+        } @else {
+          JPG, PNG or WebP, up to 15 MB. Other members see it in the mentor directory.
+        }
+      </p>
     </div>
-    <p class="hint" role="status" [class.field-error]="photoError() || photoMissing()">
-      @if (photoUploading()) {
-        Uploading your photo…
-      } @else if (photoError(); as message) {
-        {{ message }}
-      } @else if (photoMissing()) {
-        Choose a photo of yourself.
-      } @else if (photoIsNew()) {
-        {{ editing() ? 'New photo uploaded. Save to keep it.' : 'Photo uploaded.' }}
-      } @else {
-        JPG, PNG or WebP, up to 15 MB. Other members see it in the mentor directory.
-      }
-    </p>
-  </div>
+  }
 
   <!-- At registration only: consent and the constitution were given then (NKB-303). -->
   @if (!editing()) {
