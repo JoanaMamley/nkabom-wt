@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Confirmation, ConfirmationService } from 'primeng/api';
 
+import { Members } from '../core/members';
 import { Api } from '../core/api';
 import { type DevAccount, DevAccountsPage } from './dev-accounts-page';
 
@@ -36,7 +37,10 @@ describe('DevAccountsPage (NKB-214)', () => {
     });
     TestBed.configureTestingModule({
       imports: [DevAccountsPage],
-      providers: [{ provide: Api, useValue: api }],
+      providers: [
+        { provide: Api, useValue: api },
+        { provide: Members, useValue: { forget: vi.fn() } },
+      ],
     });
   });
 

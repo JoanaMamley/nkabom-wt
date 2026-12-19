@@ -1,0 +1,99 @@
+<section class="dashboard">
+  <h1>Dashboard</h1>
+  @switch (state()) {
+    @case ('loading') {
+      <p>Counting…</p>
+    }
+    @case ('denied') {
+      <p>Only admins can see the dashboard. If you are an admin, log in again.</p>
+    }
+    @case ('error') {
+      <p class="form-error" role="alert">{{ loadError() }}</p>
+      <div class="actions">
+        <button type="button" (click)="load()">Try again</button>
+      </div>
+    }
+    @case ('ready') {
+      @let counts = summary();
+      <div class="cards">
+        <button type="button" class="card" (click)="showMembers()">
+          <span class="number">{{ counts.members }}</span>
+          <span class="label">{{ counts.members === 1 ? 'Member' : 'Members' }}</span>
+          <span class="hint">Approved</span>
+        </button>
+        <div class="card">
+          <span class="number">{{ counts.students }}</span>
+          <span class="label">{{ counts.students === 1 ? 'Student' : 'Students' }}</span>
+        </div>
+        <div class="card">
+          <span class="number">{{ counts.graduates }}</span>
+          <span class="label">Graduates or working</span>
+        </div>
+        <a class="card" [class.waiting]="pending() > 0" routerLink="/admin/registrations">
+          <span class="number">{{ pending() }}</span>
+          <span class="label">Waiting for approval</span>
+          <span class="hint">{{ pending() > 0 ? 'Review them' : 'None to review' }}</span>
+        </a>
+      </div>
+
+      @if (counts.members > 0) {
+        <h2>Students and graduates</h2>
+        <p-metergroup [value]="stages()" />
+      }
+
+      <h2>Members per graduation year</h2>
+      @if (counts.perYear.length === 0) {
+        <p>No approved members yet.</p>
+      } @else {
+        <p-table [value]="counts.perYear" [tableStyle]="{ width: '100%' }" styleClass="years">
+          <ng-template #header>
+            <tr>
+              <th scope="col">Year</th>
+              <th scope="col" class="count">Members</th>
+              <th scope="col" class="bar"><span class="visually-hidden">Share</span></th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-row>
+            <tr>
+              <td>
+                <button
+                  type="button"
+                  class="link"
+                  [attr.aria-label]="'Show the members of graduation year ' + row.year"
+                  (click)="showMembers(row.year)"
+                >
+                  {{ row.year }}
+                </button>
+              </td>
+              <td class="count">{{ row.count }}</td>
+              <td class="bar">
+                <p-progressbar [value]="share(row.count)" [showValue]="false" aria-hidden="true" />
+              </td>
+            </tr>
+          </ng-template>
+        </p-table>
+      }
+
+      <p class="others">
+        Also on record:
+        <button type="button" class="link" (click)="showStatus('deactivated')">
+          {{ counts.byStatus.deactivated }} deactivated
+        </button>
+        and
+        <button type="button" class="link" (click)="showStatus('rejected')">
+          {{ counts.byStatus.rejected }} not approved</button
+        >.
+      </p>
+
+      <p class="refresh">
+        The counts match the Members page, from the list as read up to 5 minutes ago.
+        <button type="button" class="link" [disabled]="refreshing()" (click)="refresh()">
+          {{ refreshing() ? 'Refreshing…' : 'Refresh now' }}
+        </button>
+        @if (refreshError()) {
+          <span class="form-error" role="alert">The counts could not be refreshed.</span>
+        }
+      </p>
+    }
+  }
+</section>

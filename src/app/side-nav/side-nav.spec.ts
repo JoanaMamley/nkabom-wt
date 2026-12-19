@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
 import { Membership } from '../core/membership';
+import { PendingRegistrations } from '../core/pending-registrations';
 import { Session } from '../core/session';
 import { Theme } from '../core/theme';
 import { environment } from '../../environments/environment';
@@ -12,17 +13,20 @@ import { SideNav } from './side-nav';
 describe('SideNav (NKB-214)', () => {
   const session = { role: signal<string | null>(null), logOut: vi.fn() };
   const access = signal<string | null>('all');
+  const pendingCount = signal<number | null>(null);
   let navigate: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
     session.logOut.mockReset().mockResolvedValue(undefined);
     access.set('all');
+    pendingCount.set(null);
     TestBed.configureTestingModule({
       imports: [SideNav],
       providers: [
         provideRouter([]),
         { provide: Session, useValue: session },
         { provide: Membership, useValue: { access } },
+        { provide: PendingRegistrations, useValue: { count: pendingCount } },
         { provide: Theme, useValue: { mode: signal('light'), toggle: vi.fn() } },
       ],
     });
@@ -48,6 +52,45 @@ describe('SideNav (NKB-214)', () => {
       pages.map(({ label, link }) => [label, link]),
     );
   }
+
+  describe('the count of registrations waiting (NKB-403)', () => {
+    const registrations = (element: HTMLElement) =>
+      element.querySelector<HTMLAnchorElement>('a[href="/admin/registrations"]')!;
+
+    it('shows beside Registrations, and says what it counts', async () => {
+      pendingCount.set(3);
+      const { element } = await render('admin');
+
+      expect(registrations(element).querySelector('p-badge')!.textContent!.trim()).toBe('3');
+      expect(registrations(element).textContent!.replace(/\s+/g, ' ')).toContain(', 3 waiting');
+    });
+
+    it('follows the count as registrations are decided', async () => {
+      pendingCount.set(2);
+      const { element, fixture } = await render('admin');
+
+      pendingCount.set(1);
+      await fixture.whenStable();
+      expect(registrations(element).querySelector('p-badge')!.textContent!.trim()).toBe('1');
+
+      pendingCount.set(0);
+      await fixture.whenStable();
+      expect(registrations(element).querySelector('p-badge')).toBeNull();
+    });
+
+    it('shows nowhere before the count is known', async () => {
+      const { element } = await render('admin');
+
+      expect(element.querySelector('p-badge')).toBeNull();
+    });
+
+    it('shows on no other page', async () => {
+      pendingCount.set(4);
+      const { element } = await render('primaryAdmin');
+
+      expect(element.querySelectorAll('p-badge')).toHaveLength(1);
+    });
+  });
 
   it('lists only the member pages for a member, with no heading', async () => {
     const { links, headings } = await render('member');

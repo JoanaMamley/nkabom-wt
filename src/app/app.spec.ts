@@ -8,6 +8,7 @@ import { routes } from './app.routes';
 import { Accounts } from './core/accounts';
 import { AppUpdates } from './core/app-updates';
 import { Membership } from './core/membership';
+import { PendingRegistrations } from './core/pending-registrations';
 import { Connectivity } from './core/connectivity';
 import { FIREBASE_AUTH } from './core/firebase';
 import { PageScroller } from './core/page-scroller';
@@ -38,6 +39,10 @@ describe('App', () => {
           useValue: { currentUser: async () => null, googleRedirectResult: async () => null },
         },
         { provide: FIREBASE_AUTH, useValue: { currentUser: null } },
+        {
+          provide: PendingRegistrations,
+          useValue: { count: signal(null), watch: vi.fn(), reset: vi.fn() },
+        },
         {
           provide: Membership,
           useValue: {

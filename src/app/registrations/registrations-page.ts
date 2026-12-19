@@ -7,6 +7,7 @@ import { Message } from 'primeng/message';
 import { Textarea } from 'primeng/textarea';
 
 import { ApiError } from '../core/api';
+import { Members } from '../core/members';
 import { SOMETHING_WENT_WRONG } from '../core/messages';
 import type { MemberStatus } from '../core/profile';
 import {
@@ -46,6 +47,7 @@ const STATUS_LABELS: Record<MemberStatus, string> = {
 })
 export class RegistrationsPage implements OnInit {
   private readonly registrations = inject(Registrations);
+  private readonly members = inject(Members);
   private readonly pendingTasks = inject(PendingTasks);
 
   protected readonly maxReasonLength = MAX_REJECTION_REASON_LENGTH;
@@ -153,6 +155,8 @@ export class RegistrationsPage implements OnInit {
     this.error.set(null);
     try {
       const { emailed } = await action();
+      // The members list and dashboard show the new status once they read the list again.
+      this.members.forget();
       this.pending.update((shown) => shown.filter(({ uid }) => uid !== registration.uid));
       this.done.set(
         `${name} is ${outcome}.` +
@@ -164,6 +168,7 @@ export class RegistrationsPage implements OnInit {
       this.error.set(error instanceof ApiError ? error.message : SOMETHING_WENT_WRONG);
       // Another admin got there first, or the registration is gone: drop it from the list.
       if (error instanceof ApiError && (error.status === 409 || error.status === 404)) {
+        this.members.forget();
         this.pending.update((shown) => shown.filter(({ uid }) => uid !== registration.uid));
       }
     }

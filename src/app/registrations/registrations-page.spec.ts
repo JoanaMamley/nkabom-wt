@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { ApiError } from '../core/api';
+import { Members } from '../core/members';
 import { Registrations } from '../core/registrations';
 import { RegistrationsPage } from './registrations-page';
 
@@ -26,6 +27,7 @@ describe('RegistrationsPage (NKB-305, NKB-307)', () => {
     createdAt: new Date(2026, 0, 5),
   };
   const registrations = { list: vi.fn(), approve: vi.fn(), reject: vi.fn(), photoUrl: vi.fn() };
+  const members = { forget: vi.fn() };
 
   beforeEach(() => {
     registrations.list
@@ -33,12 +35,16 @@ describe('RegistrationsPage (NKB-305, NKB-307)', () => {
       .mockResolvedValue([registration('esi', 'Esi'), registration('ama', 'Ama', [duplicate])]);
     registrations.approve.mockReset().mockResolvedValue({ status: 'active', emailed: true });
     registrations.reject.mockReset().mockResolvedValue({ status: 'rejected', emailed: true });
+    members.forget.mockReset();
     registrations.photoUrl
       .mockReset()
       .mockImplementation(async (path: string) => `https://worker.test/${path}?sig=x`);
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     TestBed.configureTestingModule({
-      providers: [{ provide: Registrations, useValue: registrations }],
+      providers: [
+        { provide: Registrations, useValue: registrations },
+        { provide: Members, useValue: members },
+      ],
     });
   });
 
@@ -92,6 +98,8 @@ describe('RegistrationsPage (NKB-305, NKB-307)', () => {
     expect(text()).toContain('Esi Mensah is approved. They have been emailed.');
     expect(text()).not.toContain('esi@example.com');
     expect(text()).toContain('1 registration is waiting');
+    // So the members list and dashboard read the new status (NKB-403).
+    expect(members.forget).toHaveBeenCalled();
   });
 
   it('still approves a possible duplicate once the admin confirms it is someone else (NKB-305)', async () => {

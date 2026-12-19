@@ -5,6 +5,7 @@ import { provideRouter, Router } from '@angular/router';
 import { Accounts } from './accounts';
 import { Api, ApiError } from './api';
 import { Membership } from './membership';
+import { PendingRegistrations } from './pending-registrations';
 import { CHECK_MS, heartbeatMs, type Me, Session, SESSION_EXPIRED } from './session';
 
 const MINUTE = 60_000;
@@ -35,6 +36,7 @@ describe('Session', () => {
     watch: vi.fn(async () => undefined),
     reset: vi.fn(),
   };
+  const pendingRegistrations = { watch: vi.fn(async () => undefined), reset: vi.fn() };
   const accounts = { currentUser: vi.fn(), signOut: vi.fn() };
   const api: { get: ReturnType<typeof vi.fn>; onUnauthorized?: () => void } = { get: vi.fn() };
   let navigate: ReturnType<typeof vi.spyOn>;
@@ -52,6 +54,7 @@ describe('Session', () => {
         { provide: Accounts, useValue: accounts },
         { provide: Api, useValue: api },
         { provide: Membership, useValue: membership },
+        { provide: PendingRegistrations, useValue: pendingRegistrations },
       ],
     });
     navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
@@ -100,6 +103,24 @@ describe('Session', () => {
 
     expect(membership.watch).not.toHaveBeenCalled();
     expect(membership.reset).toHaveBeenCalled();
+  });
+
+  it('watches the registrations waiting for an admin, and stops at logout (NKB-403)', async () => {
+    pendingRegistrations.watch.mockClear();
+    pendingRegistrations.reset.mockClear();
+    api.get.mockResolvedValue(admin());
+    await session.start();
+    expect(pendingRegistrations.watch).toHaveBeenCalled();
+
+    await session.logOut();
+    expect(pendingRegistrations.reset).toHaveBeenCalled();
+  });
+
+  it('never watches the registrations waiting for a member', async () => {
+    pendingRegistrations.watch.mockClear();
+    await session.start();
+
+    expect(pendingRegistrations.watch).not.toHaveBeenCalled();
   });
 
   it(
@@ -173,6 +194,8 @@ describe('Session', () => {
           { provide: Accounts, useValue: accounts },
           { provide: Api, useValue: api },
           { provide: Membership, useValue: membership },
+          { provide: PendingRegistrations, useValue: pendingRegistrations },
+          { provide: PendingRegistrations, useValue: pendingRegistrations },
         ],
       });
       navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);

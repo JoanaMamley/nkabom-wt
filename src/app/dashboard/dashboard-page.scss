@@ -1,0 +1,96 @@
+.dashboard {
+  max-width: 56rem;
+  margin: 0 auto;
+  padding: 1rem 0 2rem;
+}
+
+// Two counts to a row on a phone, four on a computer.
+.cards {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.75rem;
+  margin: 1rem 0 1.5rem;
+
+  @media (min-width: 48rem) {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  align-items: flex-start;
+  box-sizing: border-box;
+  min-height: 0;
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+}
+
+button.card,
+a.card {
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--color-link);
+  }
+}
+
+.card.waiting {
+  border-color: var(--color-primary);
+  border-width: 2px;
+}
+
+.number {
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.label {
+  font-weight: 600;
+}
+
+.hint {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+h2 {
+  margin: 1.5rem 0 0.75rem;
+  font-size: 1.125rem;
+}
+
+.count {
+  width: 6rem;
+  text-align: end;
+}
+
+.bar {
+  width: 50%;
+}
+
+.others,
+.refresh {
+  margin: 1.25rem 0 0;
+  color: var(--color-text-muted);
+}
+
+.refresh {
+  font-size: 0.875rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

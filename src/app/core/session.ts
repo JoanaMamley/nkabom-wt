@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { Accounts } from './accounts';
 import { Api, ApiError } from './api';
 import { Membership } from './membership';
+import { PendingRegistrations } from './pending-registrations';
 
 /** A sign-in's limits, as GET /v1/me gives them (worker/src/sessions.ts). */
 export interface SessionInfo {
@@ -63,6 +64,7 @@ export class Session {
   private readonly accounts = inject(Accounts);
   private readonly api = inject(Api);
   private readonly membership = inject(Membership);
+  private readonly pendingRegistrations = inject(PendingRegistrations);
   private readonly router = inject(Router);
 
   /** Set when a session has just expired, for the login page to say so. */
@@ -184,18 +186,22 @@ export class Session {
     this.signedIn.set(false);
     this.role.set(null);
     this.membership.reset();
+    this.pendingRegistrations.reset();
   }
 
   /**
    * The role the Worker gave. A member's profile is then watched (NKB-306), which decides the
-   * pages they may open; an admin has none to watch.
+   * pages they may open; an admin has none to watch, but the count of registrations waiting for
+   * approval instead (NKB-403).
    */
   private setRole(uid: string, role: string): void {
     this.role.set(role);
     if (role === 'member') {
+      this.pendingRegistrations.reset();
       void this.membership.watch(uid);
     } else {
       this.membership.reset();
+      void this.pendingRegistrations.watch();
     }
   }
 
