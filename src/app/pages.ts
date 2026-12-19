@@ -147,16 +147,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       },
       { label: 'Registrations', link: '/admin/registrations', icon: 'pi-user-plus' },
       { label: 'Deletion requests', link: '/admin/deletion-requests', icon: 'pi-trash' },
-      {
-        label: 'Members',
-        link: '/admin/members',
-        icon: 'pi-id-card',
-        planned: {
-          summary:
-            "Every member's record, to search, filter, edit or deactivate, and to export as CSV or Excel.",
-          stories: ['NKB-401', 'NKB-402', 'NKB-404'],
-        },
-      },
+      { label: 'Members', link: '/admin/members', icon: 'pi-id-card' },
       {
         label: 'Import members',
         link: '/admin/import',

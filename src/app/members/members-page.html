@@ -1,0 +1,150 @@
+<section class="members">
+  <h1>Members</h1>
+  @switch (state()) {
+    @case ('loading') {
+      <p>Loading members…</p>
+    }
+    @case ('denied') {
+      <p>Only admins can see the members list. If you are an admin, log in again.</p>
+    }
+    @case ('error') {
+      <p class="form-error" role="alert">{{ loadError() }}</p>
+      <div class="actions">
+        <button type="button" (click)="load()">Try again</button>
+      </div>
+    }
+    @case ('ready') {
+      <div class="toolbar" role="search">
+        <div class="filter search">
+          <label for="member-search">Search by name</label>
+          <input
+            pInputText
+            id="member-search"
+            type="search"
+            autocomplete="off"
+            [ngModel]="search()"
+            (ngModelChange)="setSearch($event)"
+          />
+        </div>
+        <div class="filter">
+          <label for="status-filter">Status</label>
+          <p-select
+            inputId="status-filter"
+            [options]="statusOptions"
+            optionLabel="label"
+            optionValue="value"
+            placeholder="All statuses"
+            [showClear]="true"
+            [ngModel]="status()"
+            (ngModelChange)="setStatus($event)"
+            [fluid]="true"
+          />
+        </div>
+        <div class="filter">
+          <label for="year-filter">Graduation year</label>
+          <p-select
+            inputId="year-filter"
+            [options]="yearOptions()"
+            placeholder="All years"
+            [showClear]="true"
+            [filter]="yearOptions().length > 10"
+            [ngModel]="graduationYear()"
+            (ngModelChange)="setGraduationYear($event)"
+            [fluid]="true"
+          />
+        </div>
+      </div>
+
+      <div class="count">
+        <!-- Only the count is announced as it changes, not the button beside it. -->
+        <span role="status">
+          @if (filtered()) {
+            {{ shown().length }} of {{ all().length }}
+            {{ all().length === 1 ? 'member matches' : 'members match' }}.
+          } @else {
+            {{ all().length }} {{ all().length === 1 ? 'member' : 'members' }}.
+          }
+        </span>
+        @if (filtered()) {
+          <button type="button" class="link" (click)="clearFilters()">
+            Clear search and filters
+          </button>
+        }
+      </div>
+
+      <p-table
+        [value]="page()"
+        dataKey="uid"
+        [lazy]="true"
+        (onLazyLoad)="onLazyLoad($event)"
+        [totalRecords]="shown().length"
+        [paginator]="shown().length > rowsPerPage[0]"
+        [first]="first()"
+        [rows]="rows()"
+        [rowsPerPageOptions]="rowsPerPage"
+        [showCurrentPageReport]="true"
+        currentPageReportTemplate="{first} to {last} of {totalRecords}"
+        sortField="createdAt"
+        [sortOrder]="-1"
+        [tableStyle]="{ width: '100%' }"
+      >
+        <ng-template #header>
+          <tr>
+            <th scope="col" class="photo-cell"><span class="visually-hidden">Photo</span></th>
+            <th scope="col" pSortableColumn="name">Name <p-sortIcon field="name" /></th>
+            <th scope="col" pSortableColumn="dateOfBirth" class="wide-only">
+              Date of birth <p-sortIcon field="dateOfBirth" />
+            </th>
+            <th scope="col" pSortableColumn="courseOrOccupation" class="wide-only">
+              Course or occupation <p-sortIcon field="courseOrOccupation" />
+            </th>
+            <th scope="col" pSortableColumn="graduationYear">
+              <span class="wide-only">Graduation year</span>
+              <span class="narrow-only">Year</span>
+              <p-sortIcon field="graduationYear" />
+            </th>
+            <th scope="col" pSortableColumn="status" class="wide-only">
+              Status <p-sortIcon field="status" />
+            </th>
+            <th scope="col" pSortableColumn="createdAt" class="wide-only">
+              Registered <p-sortIcon field="createdAt" />
+            </th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-member>
+          <tr>
+            <td class="photo-cell">
+              @if (photoUrl(member); as url) {
+                <img [src]="url" [alt]="'Photo of ' + name(member)" class="photo" />
+              } @else {
+                <span class="photo photo-empty pi pi-user" aria-hidden="true"></span>
+              }
+            </td>
+            <td class="name">
+              {{ name(member) }}
+              <!-- On a phone the hidden columns' most useful facts go under the name. -->
+              <span class="narrow-only details">
+                {{ member.courseOrOccupation }}
+                <p-tag [value]="statusLabel(member)" [severity]="statusSeverity(member)" />
+              </span>
+            </td>
+            <td class="wide-only nowrap">{{ member.dateOfBirth | date: 'd MMM y' }}</td>
+            <td class="wide-only">{{ member.courseOrOccupation }}</td>
+            <td>{{ member.graduationYear }}</td>
+            <td class="wide-only">
+              <p-tag [value]="statusLabel(member)" [severity]="statusSeverity(member)" />
+            </td>
+            <td class="wide-only nowrap">{{ member.createdAt | date: 'd MMM y' }}</td>
+          </tr>
+        </ng-template>
+        <ng-template #emptymessage>
+          <tr>
+            <td colspan="7">
+              {{ all().length === 0 ? 'No members yet.' : 'No members match.' }}
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    }
+  }
+</section>
