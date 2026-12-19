@@ -22,6 +22,8 @@ export interface NavPage {
    * for approval, except Home, which is always open and says where the member stands.
    */
   openWhilePending?: boolean;
+  /** A count shown beside the label: the registrations waiting for approval (NKB-403). */
+  badge?: 'pendingRegistrations';
 }
 
 /** A group of pages, and the roles that see it. */
@@ -135,17 +137,13 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     heading: 'Admin',
     roles: ADMIN_ROLES,
     pages: [
+      { label: 'Dashboard', link: '/admin/dashboard', icon: 'pi-chart-bar' },
       {
-        label: 'Dashboard',
-        link: '/admin/dashboard',
-        icon: 'pi-chart-bar',
-        planned: {
-          summary:
-            'How many members there are, students and graduates, members per graduation year, and registrations waiting for approval.',
-          stories: ['NKB-403'],
-        },
+        label: 'Registrations',
+        link: '/admin/registrations',
+        icon: 'pi-user-plus',
+        badge: 'pendingRegistrations',
       },
-      { label: 'Registrations', link: '/admin/registrations', icon: 'pi-user-plus' },
       { label: 'Deletion requests', link: '/admin/deletion-requests', icon: 'pi-trash' },
       { label: 'Members', link: '/admin/members', icon: 'pi-id-card' },
       {

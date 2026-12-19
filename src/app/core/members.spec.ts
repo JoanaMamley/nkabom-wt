@@ -13,6 +13,7 @@ import {
   type MemberFilters,
   normalizeName,
   sortMembers,
+  summarize,
 } from './members';
 import type { MemberStatus } from './profile';
 
@@ -270,5 +271,56 @@ describe('Members keeps the list (NKB-402)', () => {
     expect(await service.view()).toBe(view);
     uid = 'efua';
     expect((await service.view()).search()).toBe('');
+  });
+});
+
+describe('the dashboard counts (FR-3.9, NKB-403)', () => {
+  const all = [
+    member('a', { status: 'active', stage: 'student', graduationYear: 2027 }),
+    member('b', { status: 'active', stage: 'graduate', graduationYear: 2020 }),
+    member('c', { status: 'active', stage: 'graduate', graduationYear: 2020 }),
+    member('d', { status: 'pending', stage: 'student', graduationYear: 2027 }),
+    member('e', { status: 'rejected', graduationYear: 2019 }),
+    member('f', { status: 'deactivated', graduationYear: 2018 }),
+  ];
+
+  it('counts approved members, students and graduates among them', () => {
+    const { members, students, graduates } = summarize(all);
+
+    expect(members).toBe(3);
+    expect(students).toBe(1);
+    expect(graduates).toBe(2);
+  });
+
+  it('counts approved members per graduation year, latest first', () => {
+    expect(summarize(all).perYear).toEqual([
+      { year: 2027, count: 1 },
+      { year: 2020, count: 2 },
+    ]);
+  });
+
+  it('counts every record by status, adding up to the whole list', () => {
+    const { byStatus } = summarize(all);
+
+    expect(byStatus).toEqual({ pending: 1, active: 3, rejected: 1, deactivated: 1 });
+    expect(Object.values(byStatus).reduce((a, b) => a + b)).toBe(all.length);
+  });
+
+  it('matches what the list shows with the same filters', () => {
+    const summary = summarize(all);
+
+    expect(filterMembers(all, { search: '', status: 'active', graduationYear: 2020 })).toHaveLength(
+      summary.perYear.find(({ year }) => year === 2020)!.count,
+    );
+  });
+
+  it('gives zeros for no members', () => {
+    expect(summarize([])).toEqual({
+      members: 0,
+      students: 0,
+      graduates: 0,
+      perYear: [],
+      byStatus: { pending: 0, active: 0, rejected: 0, deactivated: 0 },
+    });
   });
 });

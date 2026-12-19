@@ -147,6 +147,14 @@ export class Members {
     return members;
   }
 
+  /**
+   * Drops the kept list, so the next one is read afresh: after a change made elsewhere, such as
+   * approving a registration (NKB-307) or deleting an account (NKB-309).
+   */
+  forget(): void {
+    this.cached = null;
+  }
+
   /** How the signed-in admin left the list; a fresh one for anyone else. */
   async view(): Promise<MemberListView> {
     const owner = (await this.accounts.currentUser())?.uid ?? null;
@@ -317,4 +325,46 @@ export function sortMembers(
 /** The graduation years the members have, latest first, for the filter. */
 export function graduationYears(members: readonly Member[]): number[] {
   return [...new Set(members.map(({ graduationYear }) => graduationYear))].sort((a, b) => b - a);
+}
+
+/** The dashboard's counts (FR-3.9, NKB-403), worked out from the list so they always match it. */
+export interface MemberSummary {
+  /** Approved members: those with status active. */
+  members: number;
+  students: number;
+  graduates: number;
+  /** Approved members per graduation year, latest year first. */
+  perYear: { year: number; count: number }[];
+  /** Every record by status, so the counts add up to the whole list. */
+  byStatus: Record<MemberStatus, number>;
+}
+
+/**
+ * The counts FR-3.9 asks for. The developer decided "members" means approved members, as only
+ * they are in the directory and the community: pending, rejected and deactivated records are
+ * counted by status instead.
+ */
+export function summarize(all: readonly Member[]): MemberSummary {
+  const byStatus = Object.fromEntries(MEMBER_STATUSES.map((status) => [status, 0])) as Record<
+    MemberStatus,
+    number
+  >;
+  const years = new Map<number, number>();
+  let students = 0;
+  for (const member of all) {
+    byStatus[member.status]++;
+    if (member.status === 'active') {
+      if (member.stage === 'student') {
+        students++;
+      }
+      years.set(member.graduationYear, (years.get(member.graduationYear) ?? 0) + 1);
+    }
+  }
+  return {
+    members: byStatus.active,
+    students,
+    graduates: byStatus.active - students,
+    perYear: [...years].map(([year, count]) => ({ year, count })).sort((a, b) => b.year - a.year),
+    byStatus,
+  };
 }

@@ -16,6 +16,12 @@
             >
               <span class="pi" [class]="page.icon" aria-hidden="true"></span>
               {{ page.label }}
+              @if (badge(page); as count) {
+                <span class="count" aria-hidden="true"
+                  ><p-badge [value]="count" severity="danger"
+                /></span>
+                <span class="visually-hidden">, {{ count }} waiting</span>
+              }
             </a>
           </li>
         }

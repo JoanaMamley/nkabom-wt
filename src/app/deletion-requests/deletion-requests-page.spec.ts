@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { AccountDeletion } from '../core/account-deletion';
 import { ApiError } from '../core/api';
+import { Members } from '../core/members';
 import { RecentSignIn } from '../core/recent-sign-in';
 import { DeletionRequestsPage } from './deletion-requests-page';
 
@@ -15,6 +16,7 @@ describe('DeletionRequestsPage (FR-2.8, NKB-309)', () => {
   });
   const deletion = { list: vi.fn(), complete: vi.fn() };
   const recentSignIn = { run: vi.fn() };
+  const members = { forget: vi.fn() };
 
   beforeEach(() => {
     deletion.list
@@ -22,11 +24,13 @@ describe('DeletionRequestsPage (FR-2.8, NKB-309)', () => {
       .mockResolvedValue([request('ama', 'Ama Mensah', 'active'), request('esi', null, null)]);
     deletion.complete.mockReset().mockResolvedValue({ uid: 'ama', deleted: true, emailed: true });
     recentSignIn.run.mockReset().mockImplementation((call: () => Promise<unknown>) => call());
+    members.forget.mockReset();
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     TestBed.configureTestingModule({
       providers: [
         { provide: AccountDeletion, useValue: deletion },
         { provide: RecentSignIn, useValue: recentSignIn },
+        { provide: Members, useValue: members },
       ],
     });
   });
@@ -68,6 +72,8 @@ describe('DeletionRequestsPage (FR-2.8, NKB-309)', () => {
     expect(deletion.complete).toHaveBeenCalledWith('ama');
     expect(text()).toContain('The account of Ama Mensah is deleted. They have been emailed.');
     expect(text()).not.toContain('ama@example.com');
+    // So the members list and dashboard no longer count them (NKB-403).
+    expect(members.forget).toHaveBeenCalled();
   });
 
   it('deletes nothing if the admin does not confirm', async () => {

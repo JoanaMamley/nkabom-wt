@@ -8,6 +8,7 @@ import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 
 import { Api, ApiError } from '../core/api';
+import { Members } from '../core/members';
 import { SOMETHING_WENT_WRONG } from '../core/messages';
 
 /** An account as GET /v1/dev/accounts lists it (DevAccountSummary in worker/src/dev-accounts.ts). */
@@ -54,6 +55,7 @@ const PROVIDER_NAMES: Record<string, string> = { password: 'Password', 'google.c
 })
 export class DevAccountsPage implements OnInit {
   private readonly api = inject(Api);
+  private readonly members = inject(Members);
   private readonly confirmation = inject(ConfirmationService);
   private readonly pendingTasks = inject(PendingTasks);
 
@@ -112,6 +114,8 @@ export class DevAccountsPage implements OnInit {
     this.error.set(null);
     try {
       await this.api.delete(`/v1/dev/accounts/${account.uid}`);
+      // So the members list and dashboard no longer count it (NKB-403).
+      this.members.forget();
       this.done.set(`${account.email ?? 'The account'} has been deleted.`);
     } catch (error) {
       this.error.set(error instanceof ApiError ? error.message : SOMETHING_WENT_WRONG);

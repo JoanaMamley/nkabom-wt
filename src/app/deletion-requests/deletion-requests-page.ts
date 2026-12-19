@@ -4,6 +4,7 @@ import { ButtonDirective, ButtonLabel } from 'primeng/button';
 
 import { AccountDeletion, type DeletionRequestSummary } from '../core/account-deletion';
 import { ApiError } from '../core/api';
+import { Members } from '../core/members';
 import { SOMETHING_WENT_WRONG } from '../core/messages';
 import type { MemberStatus } from '../core/profile';
 import { RecentSignIn } from '../core/recent-sign-in';
@@ -118,6 +119,7 @@ const STATUS_LABELS: Record<MemberStatus, string> = {
 })
 export class DeletionRequestsPage implements OnInit {
   private readonly deletion = inject(AccountDeletion);
+  private readonly members = inject(Members);
   private readonly recentSignIn = inject(RecentSignIn);
   private readonly pendingTasks = inject(PendingTasks);
 
@@ -175,6 +177,8 @@ export class DeletionRequestsPage implements OnInit {
     try {
       // Deleting cannot be undone, so it needs a recent sign-in, which this asks for if needed.
       const { emailed } = await this.recentSignIn.run(() => this.deletion.complete(request.uid));
+      // The deleted member leaves the members list and dashboard once they read the list again.
+      this.members.forget();
       this.requests.update((requests) => requests.filter(({ uid }) => uid !== request.uid));
       this.done.set(
         `The account of ${name} is deleted.` +

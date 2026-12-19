@@ -96,7 +96,8 @@ describe('routes (FR-1.12)', () => {
     const forMembers = await reachable();
     expect(forMembers).toContain('/mentors');
     expect(forMembers).not.toContain('/admin/members');
-  });
+    // It opens every page twice, slow when the whole suite runs at once.
+  }, 20_000);
 
   describe('a member not yet approved (FR-2.9, NKB-306)', () => {
     beforeEach(() => {

@@ -134,6 +134,14 @@ export const routes: Routes = [
         title: 'Constitution · Nkabom',
         canActivate: [requireApproved],
       },
+      // The admins' counts (FR-3.9, NKB-403), from the same list as the Members page.
+      {
+        path: 'admin/dashboard',
+        loadComponent: () => import('./dashboard/dashboard-page').then((m) => m.DashboardPage),
+        title: 'Dashboard · Nkabom',
+        canActivate: [requireRole],
+        data: { roles: ADMIN_ROLES },
+      },
       // Admins approve or reject pending registrations, warned of possible duplicates (FR-2.6,
       // FR-2.9, NKB-305, NKB-307). The Worker refuses anyone else.
       {
