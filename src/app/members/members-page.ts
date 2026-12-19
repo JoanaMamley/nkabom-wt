@@ -1,0 +1,246 @@
+import { DatePipe } from '@angular/common';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  OnInit,
+  PendingTasks,
+  signal,
+  untracked,
+} from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { InputText } from 'primeng/inputtext';
+import { Select } from 'primeng/select';
+import { type TableLazyLoadEvent, TableModule } from 'primeng/table';
+import { Tag } from 'primeng/tag';
+
+import {
+  filterMembers,
+  graduationYears,
+  type Member,
+  type MemberSortField,
+  Members,
+  MEMBER_STATUSES,
+  sortMembers,
+  type SortOrder,
+} from '../core/members';
+import { SOMETHING_WENT_WRONG, UNREACHABLE } from '../core/messages';
+import type { MemberStatus } from '../core/profile';
+
+type State = 'loading' | 'ready' | 'denied' | 'error';
+
+const STATUS_LABELS: Record<MemberStatus, string> = {
+  pending: 'Pending',
+  active: 'Active',
+  rejected: 'Rejected',
+  deactivated: 'Deactivated',
+};
+
+const STATUS_SEVERITIES: Record<MemberStatus, 'warn' | 'success' | 'danger' | 'secondary'> = {
+  pending: 'warn',
+  active: 'success',
+  rejected: 'danger',
+  deactivated: 'secondary',
+};
+
+const SORT_FIELDS: readonly MemberSortField[] = [
+  'name',
+  'dateOfBirth',
+  'courseOrOccupation',
+  'graduationYear',
+  'status',
+  'createdAt',
+];
+
+/** Rows a page shows at first, and the choices the admin has. */
+const ROWS = 25;
+const ROWS_PER_PAGE = [10, 25, 50, 100];
+
+/**
+ * Photo links last 10 minutes (worker/src/photos.ts). A photo already on the screen stays shown
+ * once loaded; one shown later gets a new link if its link is older than this.
+ */
+const PHOTO_LINK_MS = 8 * 60 * 1000;
+
+interface PhotoLink {
+  url: string;
+  at: number;
+}
+
+/**
+ * Every member's record (FR-3.2 to FR-3.4, NKB-401): photo, name, date of birth, course or
+ * occupation, graduation year, status and registration date, newest registration first. Admins
+ * search by name and filter by status and graduation year, sort by any column and page through
+ * the list. The records are read once from Firestore (Members) and everything else happens in the
+ * browser, so it stays quick with 1,000 members; photos are fetched only for the rows on screen.
+ */
+@Component({
+  selector: 'app-members-page',
+  imports: [DatePipe, FormsModule, InputText, Select, TableModule, Tag],
+  templateUrl: './members-page.html',
+  styleUrl: './members-page.scss',
+})
+export class MembersPage implements OnInit {
+  private readonly members = inject(Members);
+  private readonly pendingTasks = inject(PendingTasks);
+
+  protected readonly rowsPerPage = ROWS_PER_PAGE;
+  protected readonly statusOptions = MEMBER_STATUSES.map((value) => ({
+    label: STATUS_LABELS[value],
+    value,
+  }));
+
+  protected readonly state = signal<State>('loading');
+  protected readonly loadError = signal<string>(SOMETHING_WENT_WRONG);
+  protected readonly all = signal<Member[]>([]);
+
+  protected readonly search = signal('');
+  protected readonly status = signal<MemberStatus | null>(null);
+  protected readonly graduationYear = signal<number | null>(null);
+  protected readonly sortField = signal<MemberSortField>('createdAt');
+  protected readonly sortOrder = signal<SortOrder>(-1);
+  protected readonly first = signal(0);
+  protected readonly rows = signal(ROWS);
+
+  protected readonly yearOptions = computed(() => graduationYears(this.all()));
+
+  /** The members the search and filters let through, in the chosen order. */
+  protected readonly shown = computed(() =>
+    sortMembers(
+      filterMembers(this.all(), {
+        search: this.search(),
+        status: this.status(),
+        graduationYear: this.graduationYear(),
+      }),
+      this.sortField(),
+      this.sortOrder(),
+    ),
+  );
+
+  /** The rows on the current page. */
+  protected readonly page = computed(() =>
+    this.shown().slice(this.first(), this.first() + this.rows()),
+  );
+
+  protected readonly filtered = computed(
+    () => this.search().trim() !== '' || this.status() !== null || this.graduationYear() !== null,
+  );
+
+  private readonly photos = signal<ReadonlyMap<string, PhotoLink>>(new Map());
+  private readonly fetching = new Set<string>();
+
+  constructor() {
+    // Fetch links for the photos on the page whenever it changes.
+    effect(() => {
+      const paths = this.page().map(({ photoPath }) => photoPath);
+      untracked(() => this.fetchPhotos(paths));
+    });
+  }
+
+  ngOnInit(): void {
+    void this.load();
+  }
+
+  /** Tracked, so the app is not stable (as tests wait for) until the list has loaded. */
+  protected async load(): Promise<void> {
+    const done = this.pendingTasks.add();
+    try {
+      await this.read();
+    } finally {
+      done();
+    }
+  }
+
+  private async read(): Promise<void> {
+    this.state.set('loading');
+    try {
+      this.all.set(await this.members.list());
+      this.state.set('ready');
+    } catch (error) {
+      const code = (error as { code?: string } | null)?.code;
+      // The rules refuse a member, or an admin whose sign-in has ended (firestore.rules).
+      if (code === 'permission-denied') {
+        this.state.set('denied');
+        return;
+      }
+      // Firestore could not reach its servers, as when the connection is down.
+      this.loadError.set(code === 'unavailable' ? UNREACHABLE : SOMETHING_WENT_WRONG);
+      this.state.set('error');
+    }
+  }
+
+  protected name(member: Member): string {
+    return `${member.firstNames} ${member.surname}`;
+  }
+
+  protected statusLabel(member: Member): string {
+    return STATUS_LABELS[member.status];
+  }
+
+  protected statusSeverity(member: Member): (typeof STATUS_SEVERITIES)[MemberStatus] {
+    return STATUS_SEVERITIES[member.status];
+  }
+
+  protected photoUrl(member: Member): string | null {
+    return this.photos().get(member.photoPath)?.url ?? null;
+  }
+
+  // Each change to the search or a filter goes back to the first page.
+  protected setSearch(value: string): void {
+    this.search.set(value);
+    this.first.set(0);
+  }
+
+  protected setStatus(value: MemberStatus | null): void {
+    this.status.set(value ?? null);
+    this.first.set(0);
+  }
+
+  protected setGraduationYear(value: number | null): void {
+    this.graduationYear.set(value ?? null);
+    this.first.set(0);
+  }
+
+  protected clearFilters(): void {
+    this.search.set('');
+    this.status.set(null);
+    this.graduationYear.set(null);
+    this.first.set(0);
+  }
+
+  /** PrimeNG's table asks for a page or an order (lazy mode); the list is already in memory. */
+  protected onLazyLoad(event: TableLazyLoadEvent): void {
+    const field = event.sortField as MemberSortField | undefined;
+    if (field && SORT_FIELDS.includes(field)) {
+      this.sortField.set(field);
+    }
+    if (event.sortOrder === 1 || event.sortOrder === -1) {
+      this.sortOrder.set(event.sortOrder);
+    }
+    if (typeof event.rows === 'number' && event.rows > 0) {
+      this.rows.set(event.rows);
+    }
+    this.first.set(event.first ?? 0);
+  }
+
+  private fetchPhotos(paths: string[]): void {
+    const now = Date.now();
+    for (const path of paths) {
+      const link = this.photos().get(path);
+      // An imported member (NKB-405) may have no photo yet.
+      if (!path || this.fetching.has(path) || (link && now - link.at < PHOTO_LINK_MS)) {
+        continue;
+      }
+      this.fetching.add(path);
+      // Each on its own, so one that fails leaves the rest.
+      void this.members
+        .photoUrl(path)
+        .then((url) =>
+          this.photos.update((photos) => new Map(photos).set(path, { url, at: Date.now() })),
+        )
+        .catch(() => undefined)
+        .finally(() => this.fetching.delete(path));
+    }
+  }
+}

@@ -144,6 +144,15 @@ export const routes: Routes = [
         canActivate: [requireRole],
         data: { roles: ADMIN_ROLES },
       },
+      // Every member's record, to search, filter, sort and page through (FR-3.2 to FR-3.4,
+      // NKB-401). The rules let only admins read the records.
+      {
+        path: 'admin/members',
+        loadComponent: () => import('./members/members-page').then((m) => m.MembersPage),
+        title: 'Members · Nkabom',
+        canActivate: [requireRole],
+        data: { roles: ADMIN_ROLES },
+      },
       // Admins carry out members' requests to delete their accounts (FR-2.8, NKB-309).
       {
         path: 'admin/deletion-requests',
