@@ -10,6 +10,7 @@ export const JOB_STATUS = 'jobStatus';
 export const EMAIL_VERIFICATIONS = 'emailVerifications';
 export const PASSWORD_RESETS = 'passwordResets';
 export const SESSIONS = 'sessions';
+export const DELETION_REQUESTS = 'deletionRequests';
 export const CONSTITUTION = 'constitution';
 export const CONSTITUTION_VERSIONS = 'constitutionVersions';
 /** constitution/current: the current version and the list of every version (ConstitutionIndex). */
@@ -167,7 +168,11 @@ export interface AuditTarget {
   id: string;
 }
 
-/** Extra facts about an action, such as a rejection reason. Never a date of birth or a photo. */
+/**
+ * Extra facts about an action, such as a rejection reason. Never a member's name, date of birth,
+ * photo or contact details: the target names the member by user ID, and the log outlives a
+ * deleted account (NKB-309).
+ */
 export type AuditDetails = Record<string, string | number | boolean | null>;
 
 /**
@@ -184,11 +189,25 @@ export interface AuditEntry {
   at: Date;
 }
 
-// FR-6.4, FR-6.5: the limits on a published constitution version. The text stays well under
-// Firestore's 1 MiB document limit, even in characters that take 3 bytes each.
+/**
+ * deletionRequests/{uid}: a member's request to delete their account and data (FR-2.8, NKB-309),
+ * waiting for an admin to carry it out within 30 days, as the privacy notice promises. Written by
+ * the Worker; the member can read their own. Deleted with everything else when an admin carries
+ * it out, or when the member cancels.
+ */
+export interface DeletionRequest {
+  /** Always requested: a field to query on, as the REST API lists only by a filter. */
+  status: 'requested';
+  requestedAt: Date;
+  /** The account's email, to tell the member once it is done. */
+  email: string | null;
+}
+
 // FR-2.9: the longest reason an admin may give for rejecting a registration.
 export const MAX_REJECTION_REASON_LENGTH = 500;
 
+// FR-6.4, FR-6.5: the limits on a published constitution version. The text stays well under
+// Firestore's 1 MiB document limit, even in characters that take 3 bytes each.
 export const MAX_CONSTITUTION_VERSION_LENGTH = 40;
 export const MAX_CONSTITUTION_SUMMARY_LENGTH = 1000;
 export const MAX_CONSTITUTION_TEXT_LENGTH = 300_000;

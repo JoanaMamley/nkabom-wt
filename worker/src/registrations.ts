@@ -199,7 +199,9 @@ async function decide(
       admin,
       decision === 'approve' ? 'registration.approve' : 'registration.reject',
       { type: 'member', id: uid },
-      { name: `${profile.firstNames} ${profile.surname}`, ...(reason && { reason }) },
+      // The member by user ID only, never their name, so deleting their account (NKB-309) leaves
+      // no personal data in the log.
+      reason ? { reason } : undefined,
     );
     return profile;
   });

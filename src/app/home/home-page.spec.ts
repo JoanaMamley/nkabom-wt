@@ -1,7 +1,13 @@
 import { signal } from '@angular/core';
-import { type ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
+import {
+  type ComponentFixture,
+  DeferBlockBehavior,
+  DeferBlockState,
+  TestBed,
+} from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { AccountDeletion } from '../core/account-deletion';
 import { Accounts } from '../core/accounts';
 import { Api } from '../core/api';
 import { Constitution } from '../core/constitution';
@@ -31,11 +37,14 @@ describe('HomePage', () => {
     profileIs({ status: 'active' });
     TestBed.configureTestingModule({
       imports: [HomePage],
+      // The tests say when the form's @defer block loads, rather than racing its loading time.
+      deferBlockBehavior: DeferBlockBehavior.Manual,
       providers: [
         provideRouter([]),
         { provide: Api, useValue: api },
         { provide: MyProfile, useValue: profile },
         { provide: Membership, useValue: membership },
+        { provide: AccountDeletion, useValue: { requestedAt: async () => null } },
         { provide: Constitution, useValue: { loadIndex: async () => null } },
         {
           provide: Accounts,
@@ -161,6 +170,30 @@ describe('HomePage', () => {
 
     expect(heading()).toContain('deactivated');
     expect(page.querySelector('a[href="/profile"]')).toBeNull();
+  });
+
+  it('offers to delete the account where Home is the only page (NKB-309)', async () => {
+    api.get.mockResolvedValue({ uid: 'ama', role: 'member' });
+    for (const profile of [null, { status: 'rejected' }, { status: 'deactivated' }]) {
+      profileIs(profile);
+      const page = await render();
+      // Loaded once in view: a placeholder until then.
+      expect(page.querySelector('app-delete-account')).toBeNull();
+      for (const block of await fixture.getDeferBlocks()) {
+        await block.render(DeferBlockState.Complete);
+      }
+      expect(page.querySelector('app-delete-account')).not.toBeNull();
+    }
+  });
+
+  it('leaves it to My profile for approved and pending members', async () => {
+    api.get.mockResolvedValue({ uid: 'ama', role: 'member' });
+    for (const status of ['active', 'pending']) {
+      profileIs({ status, firstNames: 'Ama' });
+      const page = await render();
+      expect(await fixture.getDeferBlocks()).toEqual([]);
+      expect(page.querySelector('app-delete-account')).toBeNull();
+    }
   });
 
   it('never gives an admin the form, as admins have no profile', async () => {

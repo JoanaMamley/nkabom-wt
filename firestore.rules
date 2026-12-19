@@ -83,6 +83,13 @@ service cloud.firestore {
       allow read: if isVerified();
     }
 
+    // deletionRequests/{uid}: a member's request to delete their account (FR-2.8, NKB-309). The
+    // member reads their own, to see it is waiting; admins list them through the Worker, which is
+    // the only writer.
+    match /deletionRequests/{uid} {
+      allow get: if isSelf(uid);
+    }
+
     // auditLog/{entryId}: admin actions (FR-8.3). Only the Worker adds entries, and no one
     // can edit or delete them from the app. Admins get read access for the viewer in NKB-406.
     match /auditLog/{entryId} {

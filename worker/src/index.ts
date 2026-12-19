@@ -6,6 +6,12 @@ import {
   reactivateAdmin,
   setAdminRole,
 } from './admins';
+import {
+  cancelDeletion,
+  completeDeletion,
+  listDeletionRequests,
+  requestDeletion,
+} from './account-deletion';
 import { publishConstitution } from './constitution';
 import { approveRegistration, listRegistrations, rejectRegistration } from './registrations';
 import { preflight, withCors } from './cors';
@@ -64,6 +70,12 @@ async function route(request: Request, env: Env): Promise<Response> {
     allow(request, 'DELETE');
     return deleteDevAccount(env, await requireAccount(request, env), devAccount[1]);
   }
+  // FR-2.8: an admin carries out a member's deletion request (account-deletion.ts).
+  const deletion = /^\/v1\/deletion-requests\/([^/]+)\/complete$/.exec(pathname);
+  if (deletion) {
+    allow(request, 'POST');
+    return completeDeletion(env, await requireAccount(request, env), deletion[1]);
+  }
   // FR-2.9: an admin approves or rejects a pending registration (registrations.ts).
   const decision = /^\/v1\/registrations\/([^/]+)\/(approve|reject)$/.exec(pathname);
   if (decision) {
@@ -116,6 +128,16 @@ async function route(request: Request, env: Env): Promise<Response> {
       }
       allow(request, 'POST');
       return createAdmin(request, env, await requireAccount(request, env));
+    case '/v1/account/deletion-request':
+      // FR-2.8: the caller asks for their account to be deleted (POST), or changes their mind.
+      if (request.method === 'DELETE') {
+        return cancelDeletion(env, await requireAccount(request, env));
+      }
+      allow(request, 'POST');
+      return requestDeletion(env, await requireAccount(request, env));
+    case '/v1/deletion-requests':
+      allow(request, 'GET');
+      return listDeletionRequests(env, await requireAccount(request, env));
     case '/v1/registrations':
       // FR-2.9: the pending registrations, with possible duplicates (FR-2.6).
       allow(request, 'GET');

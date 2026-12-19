@@ -287,6 +287,12 @@ app-auth-layout {
   }
 }
 
+// Where Home's "Delete my account" will load once it scrolls into view (NKB-309). It needs a
+// height: the browser may never report an empty, zero-height element as in view.
+.delete-account-placeholder {
+  min-height: 3rem;
+}
+
 // FR-6.3: the constitution's "Download PDF" prints the page, which every phone and computer can
 // save as a PDF. Only the page's text prints: not the header, sidebar, footer or anything marked
 // no-print, such as the search. The screen layout keeps the page in a scrolling area (app.scss),

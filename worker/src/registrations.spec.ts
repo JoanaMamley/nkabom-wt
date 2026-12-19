@@ -204,7 +204,7 @@ describe('POST /v1/registrations/{uid}/approve (FR-2.9, NKB-307)', () => {
         actor: { uid: 'kofi' },
         action: 'registration.approve',
         target: { type: 'member', id: 'ama' },
-        details: { name: 'Ama Serwaa Mensah' },
+        details: null,
       },
     ]);
     expect(firestore.dataCommits).toHaveLength(1);
@@ -277,7 +277,7 @@ describe('POST /v1/registrations/{uid}/reject (FR-2.9, NKB-307)', () => {
       {
         action: 'registration.reject',
         target: { type: 'member', id: 'ama' },
-        details: { name: 'Ama Serwaa Mensah', reason: 'Not a WomenTrust alumna.' },
+        details: { reason: 'Not a WomenTrust alumna.' },
       },
     ]);
     expect(emails()[0]).toMatchObject({ to: 'ama@example.com' });
@@ -288,10 +288,7 @@ describe('POST /v1/registrations/{uid}/reject (FR-2.9, NKB-307)', () => {
     await reject('ama');
     await reject('esi', { reason: '  ' });
 
-    expect(auditEntries().map((entry) => entry['details'])).toEqual([
-      { name: 'Ama Serwaa Mensah' },
-      { name: 'Esi Owusu' },
-    ]);
+    expect(auditEntries().map((entry) => entry['details'])).toEqual([null, null]);
     expect(emails().every(({ text }) => !text?.includes('Reason given'))).toBe(true);
   });
 
