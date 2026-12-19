@@ -20,6 +20,7 @@ import type { Env } from './env';
 import { sendEmail } from './email';
 import { HttpError, json } from './http';
 import { type JobMessage, queueScheduledTasks, runJobMessages } from './jobs';
+import { deactivateMember, editMember, reactivateMember } from './member-records';
 import { editProfile, register } from './members';
 import { resetPassword, sendPasswordResetEmail, setFirstPassword } from './password-reset';
 import { getPhotoDownloadUrl, getPhotoUploadUrl, servePhoto } from './photos';
@@ -84,6 +85,20 @@ async function route(request: Request, env: Env): Promise<Response> {
     return decision[2] === 'approve'
       ? approveRegistration(env, account, decision[1])
       : rejectRegistration(request, env, account, decision[1]);
+  }
+  // FR-3.8: an admin edits a member's record (PATCH), or deactivates or reactivates them (POST
+  // to .../deactivate or .../reactivate), at /v1/members/{uid} (member-records.ts).
+  const member = /^\/v1\/members\/([^/]+)(?:\/(deactivate|reactivate))?$/.exec(pathname);
+  if (member) {
+    if (member[2]) {
+      allow(request, 'POST');
+      const account = await requireAccount(request, env);
+      return member[2] === 'deactivate'
+        ? deactivateMember(env, account, member[1])
+        : reactivateMember(env, account, member[1]);
+    }
+    allow(request, 'PATCH');
+    return editMember(request, env, await requireAccount(request, env), member[1]);
   }
   const admin = /^\/v1\/admins\/([^/]+)(?:\/(deactivate|reactivate))?$/.exec(pathname);
   if (admin) {

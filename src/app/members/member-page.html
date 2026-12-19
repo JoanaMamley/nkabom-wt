@@ -1,0 +1,195 @@
+<section class="page member">
+  <p class="back">
+    <a routerLink="/admin/members"
+      ><span class="pi pi-arrow-left" aria-hidden="true"></span> Members</a
+    >
+  </p>
+  @switch (state()) {
+    @case ('loading') {
+      <h1>Member</h1>
+      <p>Loading…</p>
+    }
+    @case ('missing') {
+      <h1>Member</h1>
+      <p>There is no such member. Their account may have been deleted.</p>
+    }
+    @case ('denied') {
+      <h1>Member</h1>
+      <p>Only admins can see members' records. If you are an admin, log in again.</p>
+    }
+    @case ('error') {
+      <h1>Member</h1>
+      <p class="form-error" role="alert">{{ loadError() }}</p>
+      <div class="actions">
+        <button type="button" (click)="load()">Try again</button>
+      </div>
+    }
+    @case ('edit') {
+      @if (member(); as member) {
+        <h1>Edit {{ name(member) }}</h1>
+        <p class="hint">
+          Only {{ member.firstNames }} can change their photo. Each change is recorded in the audit
+          log with your name.
+        </p>
+        <!-- Loaded only here, so its date picker and lists stay out of the page until needed. -->
+        @defer {
+          <app-profile-form
+            [member]="member"
+            [admin]="true"
+            [saveChanges]="saveChanges"
+            (saved)="saved()"
+            (cancelled)="cancelled()"
+          />
+        } @loading (minimum 300ms) {
+          <p>Loading the form…</p>
+        } @error {
+          <p class="form-error" role="alert">{{ unreachable }}</p>
+        }
+      }
+    }
+    @case ('view') {
+      @if (member(); as member) {
+        <div class="identity">
+          @if (photoUrl(); as url) {
+            <img [src]="url" [alt]="'Photo of ' + name(member)" class="photo" />
+          } @else {
+            <span class="photo photo-empty pi pi-user" aria-hidden="true"></span>
+          }
+          <div>
+            <h1>{{ name(member) }}</h1>
+            <p-tag [value]="statusLabel(member)" [severity]="statusSeverity(member)" />
+          </div>
+        </div>
+
+        <!-- Always in the page, so screen readers announce what changes in them. -->
+        <p class="status" role="status">{{ done() }}</p>
+        <p class="form-error" role="alert">{{ error() }}</p>
+
+        <h2>Details</h2>
+        <dl class="details">
+          <div>
+            <dt>Email</dt>
+            <dd>{{ member.email ?? 'None on the account' }}</dd>
+          </div>
+          <div>
+            <dt>Date of birth</dt>
+            <dd>{{ member.dateOfBirth | date: 'd MMMM y' }}</dd>
+          </div>
+          <div>
+            <dt>Student or working</dt>
+            <dd>{{ member.stage === 'student' ? 'Student' : 'Graduate or working' }}</dd>
+          </div>
+          <div>
+            <dt>{{ member.stage === 'student' ? 'Course of study' : 'Occupation' }}</dt>
+            <dd>{{ member.courseOrOccupation }}</dd>
+          </div>
+          <div>
+            <dt>
+              {{
+                member.stage === 'student' ? 'Expected year of graduation' : 'Year of graduation'
+              }}
+            </dt>
+            <dd>{{ member.graduationYear }}</dd>
+          </div>
+        </dl>
+
+        <h2>Record</h2>
+        <dl class="details">
+          <div>
+            <dt>Registered</dt>
+            <dd>{{ member.createdAt | date: "d MMMM y 'at' HH:mm" }}</dd>
+          </div>
+          @if (member.approvedAt; as at) {
+            <div>
+              <dt>Approved</dt>
+              <dd>{{ at | date: "d MMMM y 'at' HH:mm" }}</dd>
+            </div>
+          }
+          @if (member.rejectedAt; as at) {
+            <div>
+              <dt>Not approved</dt>
+              <dd>{{ at | date: "d MMMM y 'at' HH:mm" }}</dd>
+            </div>
+          }
+          @if (member.deactivatedAt; as at) {
+            <div>
+              <dt>{{ member.status === 'deactivated' ? 'Deactivated' : 'Last deactivated' }}</dt>
+              <dd>{{ at | date: "d MMMM y 'at' HH:mm" }}</dd>
+            </div>
+          }
+          @if (member.reactivatedAt; as at) {
+            <div>
+              <dt>Last reactivated</dt>
+              <dd>{{ at | date: "d MMMM y 'at' HH:mm" }}</dd>
+            </div>
+          }
+          <div>
+            <dt>Last updated</dt>
+            <dd>{{ member.updatedAt | date: "d MMMM y 'at' HH:mm" }}</dd>
+          </div>
+          <div>
+            <dt>Agreed to the privacy notice</dt>
+            <dd>
+              {{
+                member.privacyConsentAt ? (member.privacyConsentAt | date: 'd MMMM y') : 'Not yet'
+              }}
+            </dd>
+          </div>
+          <div>
+            <dt>Constitution accepted</dt>
+            <dd>
+              @if (member.constitutionVersion) {
+                Version {{ member.constitutionVersion }}
+                @if (member.constitutionAcceptedAt; as at) {
+                  on {{ at | date: 'd MMMM y' }}
+                }
+              } @else {
+                Not yet
+              }
+            </dd>
+          </div>
+        </dl>
+
+        <div class="actions">
+          <button pButton type="button" [disabled]="busy()" [fluid]="true" (click)="edit()">
+            <span pButtonLabel>Edit details</span>
+          </button>
+          @switch (member.status) {
+            @case ('active') {
+              <button
+                pButton
+                type="button"
+                severity="danger"
+                [outlined]="true"
+                [disabled]="busy()"
+                [fluid]="true"
+                (click)="confirmDeactivate(member)"
+              >
+                <span pButtonLabel>{{ busy() ? 'Deactivating…' : 'Deactivate' }}</span>
+              </button>
+            }
+            @case ('deactivated') {
+              <button
+                pButton
+                type="button"
+                [outlined]="true"
+                [disabled]="busy()"
+                [fluid]="true"
+                (click)="confirmReactivate(member)"
+              >
+                <span pButtonLabel>{{ busy() ? 'Reactivating…' : 'Reactivate' }}</span>
+              </button>
+            }
+            @case ('pending') {
+              <p class="hint">
+                Waiting for approval: approve or reject it on the
+                <a routerLink="/admin/registrations">Registrations</a> page.
+              </p>
+            }
+          }
+        </div>
+      }
+    }
+  }
+  <p-confirmdialog [style]="{ width: '32rem' }" [breakpoints]="{ '36rem': '95vw' }" />
+</section>

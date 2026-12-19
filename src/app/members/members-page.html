@@ -70,6 +70,13 @@
             Clear search and filters
           </button>
         }
+        <!-- The list is kept for a few minutes (Members.list): this reads it again now. -->
+        <button type="button" class="link" [disabled]="refreshing()" (click)="refresh()">
+          {{ refreshing() ? 'Refreshing…' : 'Refresh' }}
+        </button>
+        @if (refreshError()) {
+          <span class="form-error" role="alert">The list could not be refreshed.</span>
+        }
       </div>
 
       <p-table
@@ -121,7 +128,8 @@
               }
             </td>
             <td class="name">
-              {{ name(member) }}
+              <!-- FR-3.5: the member's full record, to edit or deactivate (NKB-402). -->
+              <a [routerLink]="['/admin/members', member.uid]">{{ name(member) }}</a>
               <!-- On a phone the hidden columns' most useful facts go under the name. -->
               <span class="narrow-only details">
                 {{ member.courseOrOccupation }}

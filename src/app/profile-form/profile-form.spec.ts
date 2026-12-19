@@ -410,6 +410,72 @@ describe('ProfileForm (NKB-301)', () => {
       expect(cancelled).toHaveBeenCalledOnce();
       expect(profile.edit).not.toHaveBeenCalled();
     });
+
+    describe('by an admin (NKB-402)', () => {
+      const saveChanges = vi.fn();
+
+      async function asAdmin() {
+        saveChanges.mockReset().mockResolvedValue(undefined);
+        const fixture = TestBed.createComponent(ProfileForm);
+        fixture.componentRef.setInput('member', member);
+        fixture.componentRef.setInput('admin', true);
+        fixture.componentRef.setInput('saveChanges', saveChanges);
+        await fixture.whenStable();
+        const page = fixture.nativeElement as HTMLElement;
+        const saved = vi.fn();
+        fixture.componentInstance.saved.subscribe(saved);
+        const type = async (id: string, value: string) => {
+          const input = page.querySelector<HTMLInputElement>(`#${id}`)!;
+          input.value = value;
+          input.dispatchEvent(new Event('input'));
+          await fixture.whenStable();
+        };
+        const send = async () => {
+          page.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
+          await fixture.whenStable();
+        };
+        const text = () => page.textContent!.replace(/\s+/g, ' ');
+        return { page, type, send, text, saved };
+      }
+
+      it('leaves out the photo, which only the member changes', async () => {
+        const { page, text } = await asAdmin();
+
+        expect(page.querySelector('p-fileupload')).toBeNull();
+        expect(text()).not.toContain('Profile photo');
+        expect(text()).toContain('Student or working?');
+        expect(page.querySelector('#first-names')!.getAttribute('autocomplete')).toBe('off');
+      });
+
+      it('saves the changed fields through saveChanges, not the member’s own edit', async () => {
+        const { type, send, saved } = await asAdmin();
+        await type('surname', ' Owusu ');
+        await send();
+
+        expect(saveChanges).toHaveBeenCalledWith({ surname: 'Owusu' });
+        expect(profile.edit).not.toHaveBeenCalled();
+        expect(saved).toHaveBeenCalledOnce();
+      });
+
+      it('speaks of the member, not to them', async () => {
+        const { type, send, text } = await asAdmin();
+        await type('first-names', ' ');
+        await send();
+
+        expect(text()).toContain('Enter their first name or names.');
+        expect(saveChanges).not.toHaveBeenCalled();
+      });
+
+      it('shows why the Worker refused, and stays on the form', async () => {
+        const { type, send, text, saved } = await asAdmin();
+        saveChanges.mockRejectedValue(new ApiError(400, 'Graduation year must be from 1990'));
+        await type('surname', 'Owusu');
+        await send();
+
+        expect(text()).toContain('Graduation year must be from 1990');
+        expect(saved).not.toHaveBeenCalled();
+      });
+    });
   });
 });
 

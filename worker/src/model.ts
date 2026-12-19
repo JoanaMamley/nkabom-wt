@@ -120,6 +120,12 @@ export interface MemberProfile {
    */
   approvedAt?: Date;
   rejectedAt?: Date;
+  /**
+   * When an admin last deactivated or reactivated the member (FR-3.8, NKB-402), each kept after
+   * the other.
+   */
+  deactivatedAt?: Date;
+  reactivatedAt?: Date;
   /** Registration date (FR-3.2). */
   createdAt: Date;
   /** Last updated (FR-2.5). */
@@ -155,6 +161,7 @@ export const AUDIT_ACTIONS = [
   'registration.reject',
   'member.edit',
   'member.deactivate',
+  'member.reactivate',
   'member.delete',
   'members.export',
   'calendar.share',

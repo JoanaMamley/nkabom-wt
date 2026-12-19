@@ -153,6 +153,15 @@ export const routes: Routes = [
         canActivate: [requireRole],
         data: { roles: ADMIN_ROLES },
       },
+      // One member's full record, which admins edit, deactivate or reactivate (FR-3.5, FR-3.8,
+      // NKB-402). The Worker refuses anyone else's changes.
+      {
+        path: 'admin/members/:uid',
+        loadComponent: () => import('./members/member-page').then((m) => m.MemberPage),
+        title: 'Member · Nkabom',
+        canActivate: [requireRole],
+        data: { roles: ADMIN_ROLES },
+      },
       // Admins carry out members' requests to delete their accounts (FR-2.8, NKB-309).
       {
         path: 'admin/deletion-requests',

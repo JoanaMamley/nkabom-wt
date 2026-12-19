@@ -119,6 +119,14 @@ export class ProfileForm implements OnInit {
   readonly member = input<MemberRecord | null>(null);
   /** A link to the member's photo, shown until they choose another. */
   readonly photoUrl = input<string | null>(null);
+  /**
+   * An admin editing the member's record (FR-3.8, NKB-402): the photo is left out, as only the
+   * member changes it, the wording is about the member rather than to them, and the changes go
+   * to saveChanges instead of the member's own edit.
+   */
+  readonly admin = input(false);
+  /** Saves an admin's edit: given the fields that changed, never the photo. */
+  readonly saveChanges = input<((changes: Partial<MemberDetails>) => Promise<void>) | null>(null);
 
   /** Emitted once the Worker has accepted the registration. */
   readonly registered = output<void>();
@@ -128,6 +136,8 @@ export class ProfileForm implements OnInit {
   readonly cancelled = output<void>();
 
   protected readonly editing = computed(() => this.member() !== null);
+  /** Whose details the messages speak of. */
+  protected readonly whose = computed(() => (this.admin() ? 'their' : 'your'));
 
   protected readonly maxTextLength = MAX_TEXT_LENGTH;
   protected readonly stageOptions = STAGE_OPTIONS;
@@ -269,7 +279,7 @@ export class ProfileForm implements OnInit {
     const constitution = this.constitutionVersion();
     if (
       this.form.invalid ||
-      !this.photoPath() ||
+      (!this.admin() && !this.photoPath()) ||
       this.photoUploading() ||
       this.busy() ||
       (!member && !constitution)
@@ -287,11 +297,22 @@ export class ProfileForm implements OnInit {
       stage: value.stage!,
       courseOrOccupation: value.courseOrOccupation.trim(),
       graduationYear: value.graduationYear!,
-      photoPath: this.photoPath()!,
+      photoPath: this.photoPath() ?? member?.photoPath ?? '',
     };
     try {
       if (member) {
-        await this.profile.edit(changedDetails(member, details));
+        const changes = changedDetails(member, details);
+        const save = this.saveChanges();
+        if (this.admin()) {
+          // Never the member's own edit, which would change the admin's account instead.
+          if (!save) {
+            throw new Error('An admin edit needs saveChanges');
+          }
+          delete changes.photoPath;
+          await save(changes);
+        } else {
+          await this.profile.edit(changes);
+        }
         this.saved.emit();
       } else {
         await this.profile.register({

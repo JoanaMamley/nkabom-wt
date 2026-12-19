@@ -10,6 +10,7 @@ import {
   untracked,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { type TableLazyLoadEvent, TableModule } from 'primeng/table';
@@ -20,29 +21,17 @@ import {
   graduationYears,
   type Member,
   type MemberSortField,
+  MemberListView,
   Members,
   MEMBER_STATUSES,
   sortMembers,
-  type SortOrder,
+  STATUS_LABELS,
+  STATUS_SEVERITIES,
 } from '../core/members';
 import { SOMETHING_WENT_WRONG, UNREACHABLE } from '../core/messages';
 import type { MemberStatus } from '../core/profile';
 
 type State = 'loading' | 'ready' | 'denied' | 'error';
-
-const STATUS_LABELS: Record<MemberStatus, string> = {
-  pending: 'Pending',
-  active: 'Active',
-  rejected: 'Rejected',
-  deactivated: 'Deactivated',
-};
-
-const STATUS_SEVERITIES: Record<MemberStatus, 'warn' | 'success' | 'danger' | 'secondary'> = {
-  pending: 'warn',
-  active: 'success',
-  rejected: 'danger',
-  deactivated: 'secondary',
-};
 
 const SORT_FIELDS: readonly MemberSortField[] = [
   'name',
@@ -53,8 +42,7 @@ const SORT_FIELDS: readonly MemberSortField[] = [
   'createdAt',
 ];
 
-/** Rows a page shows at first, and the choices the admin has. */
-const ROWS = 25;
+/** The choices of rows a page shows. */
 const ROWS_PER_PAGE = [10, 25, 50, 100];
 
 /**
@@ -77,7 +65,7 @@ interface PhotoLink {
  */
 @Component({
   selector: 'app-members-page',
-  imports: [DatePipe, FormsModule, InputText, Select, TableModule, Tag],
+  imports: [DatePipe, FormsModule, InputText, RouterLink, Select, TableModule, Tag],
   templateUrl: './members-page.html',
   styleUrl: './members-page.scss',
 })
@@ -94,14 +82,36 @@ export class MembersPage implements OnInit {
   protected readonly state = signal<State>('loading');
   protected readonly loadError = signal<string>(SOMETHING_WENT_WRONG);
   protected readonly all = signal<Member[]>([]);
+  protected readonly refreshing = signal(false);
+  protected readonly refreshError = signal(false);
 
-  protected readonly search = signal('');
-  protected readonly status = signal<MemberStatus | null>(null);
-  protected readonly graduationYear = signal<number | null>(null);
-  protected readonly sortField = signal<MemberSortField>('createdAt');
-  protected readonly sortOrder = signal<SortOrder>(-1);
-  protected readonly first = signal(0);
-  protected readonly rows = signal(ROWS);
+  /**
+   * The search, filters, order and page, kept by Members so that coming back from a member's
+   * record (NKB-402) finds the list as the admin left it. Read through the getters below, which
+   * track the view itself as well, so everything follows once the kept one is in place.
+   */
+  private readonly view = signal(new MemberListView());
+  protected get search() {
+    return this.view().search;
+  }
+  protected get status() {
+    return this.view().status;
+  }
+  protected get graduationYear() {
+    return this.view().graduationYear;
+  }
+  protected get sortField() {
+    return this.view().sortField;
+  }
+  protected get sortOrder() {
+    return this.view().sortOrder;
+  }
+  protected get first() {
+    return this.view().first;
+  }
+  protected get rows() {
+    return this.view().rows;
+  }
 
   protected readonly yearOptions = computed(() => graduationYears(this.all()));
 
@@ -152,9 +162,26 @@ export class MembersPage implements OnInit {
     }
   }
 
+  /** Reads the list again now, for changes since it was read, such as new registrations. */
+  protected async refresh(): Promise<void> {
+    const done = this.pendingTasks.add();
+    this.refreshing.set(true);
+    this.refreshError.set(false);
+    try {
+      this.all.set(await this.members.list(true));
+    } catch {
+      // The list already on show stays.
+      this.refreshError.set(true);
+    } finally {
+      this.refreshing.set(false);
+      done();
+    }
+  }
+
   private async read(): Promise<void> {
     this.state.set('loading');
     try {
+      this.view.set(await this.members.view());
       this.all.set(await this.members.list());
       this.state.set('ready');
     } catch (error) {
