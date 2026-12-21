@@ -615,3 +615,19 @@ describe('everything else', () => {
     await assertFails(getDoc(doc(as('ama'), 'anything', 'ama')));
   });
 });
+
+describe('constitutionNotices and bulkEmails (NKB-704)', () => {
+  beforeEach(async () => {
+    await seed('constitutionNotices/v2', { version: '2.0' });
+    await seed('bulkEmails/daily', { day: '2026-12-21', count: 3 });
+  });
+
+  it('cannot be read or written from the app, even by a Primary Admin', async () => {
+    const primaryAdmin = as('efua', { role: 'primaryAdmin' });
+
+    await assertFails(getDoc(doc(primaryAdmin, 'constitutionNotices', 'v2')));
+    await assertFails(getDoc(doc(primaryAdmin, 'bulkEmails', 'daily')));
+    await assertFails(setDoc(doc(primaryAdmin, 'bulkEmails', 'daily'), { count: 0 }));
+    await assertFails(setDoc(doc(as('ama'), 'constitutionNotices', 'v3'), { version: '3.0' }));
+  });
+});

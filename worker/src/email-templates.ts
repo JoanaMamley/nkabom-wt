@@ -124,6 +124,26 @@ export const EMAIL_TEMPLATES = {
     ],
   }),
 
+  /**
+   * FR-6.7: a new version of the constitution was published. It gives the summary of changes but
+   * never the text, which the member reads after logging in, where they are asked to accept it.
+   */
+  constitutionUpdated: (data: {
+    firstName: string;
+    version: string;
+    summary: string;
+    appUrl: string;
+  }) => ({
+    subject: 'The Nkabom constitution has changed',
+    greeting: `Hello ${data.firstName},`,
+    paragraphs: [
+      `Version ${data.version} of the Nkabom constitution has been published.`,
+      `What changed: ${data.summary}`,
+      'Log in to read it. You will be asked to accept it before you use Nkabom again.',
+    ],
+    action: { label: 'Log in to Nkabom', url: data.appUrl },
+  }),
+
   /** FR-2.10: an admin alert for a new registration. Name only (FR-4.13). */
   newRegistration: (data: { adminName: string; memberName: string; pendingUrl: string }) => ({
     subject: 'New registration to review',

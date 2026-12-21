@@ -13,6 +13,8 @@ export const SESSIONS = 'sessions';
 export const DELETION_REQUESTS = 'deletionRequests';
 export const CONSTITUTION = 'constitution';
 export const CONSTITUTION_VERSIONS = 'constitutionVersions';
+export const CONSTITUTION_NOTICES = 'constitutionNotices';
+export const BULK_EMAILS = 'bulkEmails';
 /** constitution/current: the current version and the list of every version (ConstitutionIndex). */
 export const CONSTITUTION_INDEX = `${CONSTITUTION}/current`;
 
@@ -122,6 +124,11 @@ export interface MemberProfile {
   constitutionVersionId?: string;
   constitutionVersion?: string;
   constitutionAcceptedAt?: Date;
+  /**
+   * The constitution version the member was last emailed about (FR-6.7, NKB-704), so each approved
+   * member is told of each version once. Missing for a member never emailed about one.
+   */
+  constitutionNotifiedVersionId?: string;
   /**
    * When an admin approved or rejected the registration (FR-2.9, NKB-307). The retention job
    * (NKB-707) deletes rejected registrations a set time after rejectedAt.
@@ -264,6 +271,27 @@ export interface ConstitutionVersion extends Omit<ConstitutionVersionSummary, 'i
 export interface ConstitutionIndex {
   current: ConstitutionVersionSummary;
   versions: ConstitutionVersionSummary[];
+}
+
+/**
+ * constitutionNotices/{versionId}: telling the approved members of a version (FR-6.7, NKB-704).
+ * Written once every approved member who had not accepted the version has been emailed about it,
+ * so the daily job stops looking. Only the Worker reads and writes it.
+ */
+export interface ConstitutionNotice {
+  version: string;
+  finishedAt: Date;
+}
+
+/**
+ * bulkEmails/daily: how many emails sent to many members at once, such as constitution notices,
+ * were allowed on one day (UTC), to keep within BULK_EMAILS_PER_DAY (email.ts). Only the Worker
+ * reads and writes it.
+ */
+export interface BulkEmailCount {
+  /** YYYY-MM-DD. */
+  day: string;
+  count: number;
 }
 
 export const JOB_OUTCOMES = ['succeeded', 'retrying', 'failed'] as const;

@@ -129,7 +129,7 @@ describe('Cron Triggers', () => {
     const names = (schedule: keyof typeof SCHEDULES) =>
       SCHEDULES[schedule].tasks.filter((task) => task !== sampleTask).map(({ name }) => name);
 
-    expect(names('daily')).toEqual(['backupFirestore']);
+    expect(names('daily')).toEqual(['backupFirestore', 'notifyConstitution']);
     expect(names('frequent')).toEqual([]);
   });
 

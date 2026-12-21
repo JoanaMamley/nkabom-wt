@@ -1,4 +1,5 @@
 import { autoId, recordAudit } from './audit';
+import { queueConstitutionNotices } from './constitution-notices';
 import type { Env } from './env';
 import { runTransaction, SERVER_TIME, type Transaction } from './firestore';
 import { HttpError, json, readJson } from './http';
@@ -80,6 +81,8 @@ export async function publishConstitution(
     return summaryOf;
   });
 
+  // FR-6.7: the approved members are emailed of it, starting now (NKB-704).
+  await queueConstitutionNotices(env);
   return json(published, 201);
 }
 

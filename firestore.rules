@@ -122,5 +122,15 @@ service cloud.firestore {
     match /jobStatus/{id} {
       allow read, write: if false;
     }
+
+    // constitutionNotices/{versionId} and bulkEmails/daily: telling the members of each new
+    // constitution version, and how many such emails a day has used (NKB-704). Only the Worker
+    // uses them.
+    match /constitutionNotices/{versionId} {
+      allow read, write: if false;
+    }
+    match /bulkEmails/{id} {
+      allow read, write: if false;
+    }
   }
 }
