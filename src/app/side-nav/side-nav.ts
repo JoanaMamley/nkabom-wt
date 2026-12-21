@@ -2,6 +2,7 @@ import { Component, computed, inject, output } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { Badge } from 'primeng/badge';
 
+import { ConstitutionGate } from '../core/constitution-gate';
 import { Membership } from '../core/membership';
 import { PendingRegistrations } from '../core/pending-registrations';
 import { Session } from '../core/session';
@@ -23,6 +24,7 @@ import { ThemeToggle } from '../theme-toggle/theme-toggle';
 export class SideNav {
   private readonly session = inject(Session);
   private readonly membership = inject(Membership);
+  private readonly gate = inject(ConstitutionGate);
   private readonly pendingRegistrations = inject(PendingRegistrations);
   private readonly router = inject(Router);
 
@@ -32,7 +34,7 @@ export class SideNav {
   protected readonly groups = computed(() => {
     // Until the Worker gives the role, as when it cannot be reached, the member pages only.
     const role = this.session.role() ?? 'member';
-    const access = accessForRole(role, this.membership.access());
+    const access = accessForRole(role, this.membership.access(), this.gate.mustAccept() !== null);
     return NAV_GROUPS.filter((group) => group.roles.includes(role))
       .map((group) => ({
         ...group,

@@ -11,6 +11,7 @@ import { AccountDeletion } from '../core/account-deletion';
 import { Accounts } from '../core/accounts';
 import { Api } from '../core/api';
 import { Constitution } from '../core/constitution';
+import { ConstitutionGate } from '../core/constitution-gate';
 import { Membership } from '../core/membership';
 import { MyProfile } from '../core/profile';
 import { Session } from '../core/session';
@@ -21,6 +22,11 @@ describe('HomePage', () => {
   const profile = { register: vi.fn(), uploadPhoto: vi.fn() };
   /** The member's profile as Membership watches it, which tests change as Firestore would. */
   const membership = { profile: signal<unknown>(undefined), watch: vi.fn() };
+  /** A new constitution version to accept (NKB-703), or null for none. */
+  const gate = {
+    mustAccept: signal<{ id: string } | null>(null),
+    ensure: vi.fn(async () => undefined),
+  };
   let fixture: ComponentFixture<HomePage>;
 
   /** The profile Membership has once its watch answers. */
@@ -34,6 +40,8 @@ describe('HomePage', () => {
     api.get.mockReset();
     membership.profile.set(undefined);
     membership.watch.mockReset();
+    gate.mustAccept.set(null);
+    gate.ensure.mockReset().mockResolvedValue(undefined);
     profileIs({ status: 'active' });
     TestBed.configureTestingModule({
       imports: [HomePage],
@@ -44,6 +52,7 @@ describe('HomePage', () => {
         { provide: Api, useValue: api },
         { provide: MyProfile, useValue: profile },
         { provide: Membership, useValue: membership },
+        { provide: ConstitutionGate, useValue: gate },
         { provide: AccountDeletion, useValue: { requestedAt: async () => null } },
         { provide: Constitution, useValue: { loadIndex: async () => null } },
         {
@@ -100,6 +109,60 @@ describe('HomePage', () => {
     expect(heading()).toContain('Welcome, Ama Serwaa');
     expect(page.querySelector('a[href="/profile"]')).not.toBeNull();
     expect(page.textContent).not.toContain('has been approved');
+  });
+
+  describe('a new constitution version to accept (FR-6.9, FR-6.11, NKB-703)', () => {
+    beforeEach(() => gate.mustAccept.set({ id: 'v2' }));
+
+    it('shows an approved member only the new version and the accept button', async () => {
+      api.get.mockResolvedValue({ uid: 'ama', role: 'member' });
+      const page = await render();
+
+      expect(gate.ensure).toHaveBeenCalledWith('ama', 'member');
+      expect(page.querySelector('app-constitution-acceptance')).toBeNull();
+      const [acceptance] = await fixture.getDeferBlocks();
+      await acceptance.render(DeferBlockState.Complete);
+      expect(page.querySelector('app-constitution-acceptance')).not.toBeNull();
+      expect(page.querySelector('a[href="/profile"]')).toBeNull();
+      // A member may still leave rather than accept it (NKB-309).
+      expect(page.querySelector('.delete-account-placeholder, app-delete-account')).not.toBeNull();
+    });
+
+    it('shows it to a member still waiting for approval, instead of the waiting page', async () => {
+      api.get.mockResolvedValue({ uid: 'ama', role: 'member' });
+      profileIs({ status: 'pending' });
+      const page = await render();
+
+      expect(page.textContent).not.toContain('waiting for an admin to approve it');
+      expect(page.querySelector('a[href="/constitution"]')).toBeNull();
+    });
+
+    it('shows it to an admin too, without offering to delete the account', async () => {
+      api.get.mockResolvedValue({ uid: 'efua', role: 'primaryAdmin' });
+      const page = await render();
+
+      expect(gate.ensure).toHaveBeenCalledWith('efua', 'primaryAdmin');
+      expect(page.querySelector('a[href="/admins"]')).toBeNull();
+      expect(page.querySelector('.delete-account-placeholder, app-delete-account')).toBeNull();
+    });
+
+    it('moves on to the usual page once it is accepted', async () => {
+      api.get.mockResolvedValue({ uid: 'ama', role: 'member' });
+      profileIs({ status: 'active', firstNames: 'Ama' });
+      await render();
+      gate.mustAccept.set(null);
+      await fixture.whenStable();
+
+      expect(heading()).toContain('Welcome, Ama');
+    });
+
+    it('says so, with Try again, if it cannot tell', async () => {
+      api.get.mockResolvedValue({ uid: 'ama', role: 'member' });
+      gate.ensure.mockRejectedValue(new Error('offline'));
+      const page = await render();
+
+      expect(page.querySelector('[role="alert"]')).not.toBeNull();
+    });
   });
 
   describe('the waiting page (FR-2.9, NKB-306)', () => {

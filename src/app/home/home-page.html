@@ -93,6 +93,29 @@
       }
     </section>
   }
+  @case ('accept') {
+    <section class="page">
+      <!-- Loaded only here, so the reader never adds to the app's first download. -->
+      @defer {
+        <app-constitution-acceptance />
+      } @loading (minimum 300ms) {
+        <p>Loading the new version…</p>
+      } @error {
+        <p class="form-error" role="alert">{{ unreachable }}</p>
+      }
+      <div class="actions">
+        <button type="button" (click)="logOut()">Log out</button>
+      </div>
+      @if (member()) {
+        <!-- For a member who would rather leave than accept it (FR-2.8, NKB-309). -->
+        @defer (on viewport) {
+          <app-delete-account />
+        } @placeholder {
+          <div class="delete-account-placeholder"></div>
+        }
+      }
+    </section>
+  }
   @case ('ready') {
     <section class="page">
       @if (firstNames(); as name) {

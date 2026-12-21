@@ -34,7 +34,12 @@ function member(uid: string, changes: Partial<Member> = {}): Member {
   };
 }
 
-const NO_FILTERS: MemberFilters = { search: '', status: null, graduationYear: null };
+const NO_FILTERS: MemberFilters = {
+  search: '',
+  status: null,
+  graduationYear: null,
+  constitution: null,
+};
 
 describe('the members list (NKB-401)', () => {
   describe('searching by name', () => {
@@ -104,6 +109,7 @@ describe('the members list (NKB-401)', () => {
     it('combines the search with both filters', () => {
       // 2011 is i % 40 === 21, all active; of those, only 101, 141 and 181 start Member1.
       const shown = filterMembers(members, {
+        ...NO_FILTERS,
         search: 'member1',
         status: 'active',
         graduationYear: 2011,
@@ -309,9 +315,9 @@ describe('the dashboard counts (FR-3.9, NKB-403)', () => {
   it('matches what the list shows with the same filters', () => {
     const summary = summarize(all);
 
-    expect(filterMembers(all, { search: '', status: 'active', graduationYear: 2020 })).toHaveLength(
-      summary.perYear.find(({ year }) => year === 2020)!.count,
-    );
+    expect(
+      filterMembers(all, { ...NO_FILTERS, status: 'active', graduationYear: 2020 }),
+    ).toHaveLength(summary.perYear.find(({ year }) => year === 2020)!.count);
   });
 
   it('gives zeros for no members', () => {

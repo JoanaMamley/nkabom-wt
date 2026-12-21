@@ -53,6 +53,23 @@
             [fluid]="true"
           />
         </div>
+        <!-- FR-6.10: who has accepted the current constitution version (NKB-703). -->
+        @if (currentConstitution(); as current) {
+          <div class="filter">
+            <label for="constitution-filter">Constitution {{ current.version }}</label>
+            <p-select
+              inputId="constitution-filter"
+              [options]="constitutionOptions"
+              optionLabel="label"
+              optionValue="value"
+              placeholder="Everyone"
+              [showClear]="true"
+              [ngModel]="constitutionFilter()"
+              (ngModelChange)="setConstitutionFilter($event)"
+              [fluid]="true"
+            />
+          </div>
+        }
       </div>
 
       <div class="count">
@@ -139,6 +156,7 @@
             <th scope="col" pSortableColumn="createdAt" class="wide-only">
               Registered <p-sortIcon field="createdAt" />
             </th>
+            <th scope="col" class="wide-only">Constitution</th>
           </tr>
         </ng-template>
         <ng-template #body let-member>
@@ -157,6 +175,9 @@
               <span class="narrow-only details">
                 {{ member.courseOrOccupation }}
                 <p-tag [value]="statusLabel(member)" [severity]="statusSeverity(member)" />
+                @if (toAccept(member)) {
+                  <p-tag value="Constitution to accept" severity="warn" />
+                }
               </span>
             </td>
             <td class="wide-only nowrap">{{ member.dateOfBirth | date: 'd MMM y' }}</td>
@@ -166,11 +187,18 @@
               <p-tag [value]="statusLabel(member)" [severity]="statusSeverity(member)" />
             </td>
             <td class="wide-only nowrap">{{ member.createdAt | date: 'd MMM y' }}</td>
+            <!-- The version the member last accepted, marked when it is not the current one. -->
+            <td class="wide-only constitution">
+              {{ member.constitutionVersion ?? 'None' }}
+              @if (toAccept(member)) {
+                <p-tag value="To accept" severity="warn" />
+              }
+            </td>
           </tr>
         </ng-template>
         <ng-template #emptymessage>
           <tr>
-            <td colspan="7">
+            <td colspan="8">
               {{ all().length === 0 ? 'No members yet.' : 'No members match.' }}
             </td>
           </tr>

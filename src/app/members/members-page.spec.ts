@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { ApiError } from '../core/api';
+import { Constitution } from '../core/constitution';
 import { MAX_EXPORT_MEMBERS, MemberExport, TOO_MANY_TO_EXPORT } from '../core/member-export';
 import { type Member, MemberListView, Members } from '../core/members';
 import type { MemberStatus } from '../core/profile';
@@ -24,13 +25,19 @@ describe('MembersPage (NKB-401)', () => {
     status: statuses[i % 4],
     createdAt: new Date(2026, 10, 2, 9, i),
     updatedAt: new Date(2026, 10, 2, 9, i),
+    // Every fifth member last accepted 1.0; the rest the current 2.0 (NKB-703).
+    constitutionVersionId: i % 5 === 0 ? 'v1' : 'v2',
+    constitutionVersion: i % 5 === 0 ? '1.0' : '2.0',
   }));
+  const current = { id: 'v2', version: '2.0' };
+  const constitution = { loadIndex: vi.fn() };
   const members = { list: vi.fn(), photoUrl: vi.fn(), view: vi.fn() };
   const memberExport = { download: vi.fn() };
   let view: MemberListView;
 
   beforeEach(() => {
     members.list.mockReset().mockResolvedValue(all);
+    constitution.loadIndex.mockReset().mockResolvedValue({ current, versions: [current] });
     memberExport.download.mockReset().mockResolvedValue('nkabom-members-2026-12-19.xlsx');
     view = new MemberListView();
     members.view.mockReset().mockImplementation(async () => view);
@@ -42,6 +49,7 @@ describe('MembersPage (NKB-401)', () => {
         provideRouter([]),
         { provide: Members, useValue: members },
         { provide: MemberExport, useValue: memberExport },
+        { provide: Constitution, useValue: constitution },
       ],
     });
   });
@@ -103,6 +111,47 @@ describe('MembersPage (NKB-401)', () => {
     expect(text()).toContain('Civil engineer');
     expect(text()).toContain('2 Nov 2026');
     expect(text()).toContain('Deactivated');
+  });
+
+  describe('who has accepted the current constitution version (FR-6.10, NKB-703)', () => {
+    /** The member a row is for, by its name link. */
+    const uidOf = (row: Element) =>
+      row.querySelector('td.name a')!.getAttribute('href')!.split('/').pop()!;
+
+    it('shows the version each member accepted, marking a pending or approved one still to accept the current', async () => {
+      const { page } = await render();
+      const rows = [...page.querySelectorAll('tbody tr')];
+      const cell = (uid: string) =>
+        rows.find((row) => uidOf(row) === uid)!.querySelector('td.constitution')!.textContent!;
+
+      // m55: 1.0, rejected, so not held to it; m45: 1.0, active; m59: 2.0.
+      expect(cell('m59').trim()).toBe('2.0');
+      expect(cell('m45').replace(/\s+/g, ' ').trim()).toBe('1.0 To accept');
+      expect(cell('m55').trim()).toBe('1.0');
+    });
+
+    it('filters to those still to accept it, and to those who have', async () => {
+      const { fixture, settle, page } = await render();
+      fixture.componentInstance['setConstitutionFilter']('toAccept');
+      await settle();
+      const toAcceptUids = [...page.querySelectorAll('tbody tr')].map(uidOf);
+
+      // Of m0, m5 … m55, the pending (i % 4 === 0) and active (i % 4 === 1) ones.
+      expect(toAcceptUids.sort()).toEqual(['m0', 'm20', 'm25', 'm40', 'm45', 'm5'].sort());
+
+      fixture.componentInstance['setConstitutionFilter']('accepted');
+      await settle();
+      expect(page.textContent).toContain('48 of 60 members match.');
+    });
+
+    it('leaves out the filter, and marks no one, if the current version cannot be read', async () => {
+      constitution.loadIndex.mockRejectedValue(new Error('offline'));
+      const { page, text } = await render();
+
+      expect(page.querySelector('#constitution-filter')).toBeNull();
+      expect(text()).not.toContain('To accept');
+      expect(text()).toContain('60 members.');
+    });
   });
 
   it("links each name to the member's full record (NKB-402)", async () => {
@@ -293,7 +342,12 @@ describe('MembersPage (NKB-401)', () => {
       expect(memberExport.download).toHaveBeenCalledTimes(1);
       const [exported, format, filters] = memberExport.download.mock.calls[0];
       expect(format).toBe('xlsx');
-      expect(filters).toEqual({ search: '', status: 'pending', graduationYear: null });
+      expect(filters).toEqual({
+        search: '',
+        status: 'pending',
+        graduationYear: null,
+        constitution: null,
+      });
       // The 15 pending members, newest first, as the list shows them.
       expect(exported).toHaveLength(15);
       expect(exported.every((member: Member) => member.status === 'pending')).toBe(true);

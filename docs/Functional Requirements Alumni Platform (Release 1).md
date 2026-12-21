@@ -130,7 +130,7 @@ The constitution text is not yet in hand. These requirements cover how the platf
 - **FR-6.8** During registration, the member must read and tick an acknowledgment ("I have read and agree to the constitution") before the profile can be saved. The system records which version was accepted and when.
 - **FR-6.9** After a new version is published, every member must accept it on their next login. Until they do, they see only the new version and the accept button, and cannot use other parts of the site.
 - **FR-6.10** Admins can see which members have accepted which version, and who is still pending.
-- **FR-6.11 (open)** Admins accept new versions too, but are not blocked from administrative duties until they have. Whether to block them as well is an open decision (see the end of this document).
+- **FR-6.11** Admins accept new versions too, and, as the developer decided in December 2026, are blocked as members are until they have: they see only the new version and the accept button.
 
 ## 7. Coming-soon tabs
 
@@ -180,7 +180,7 @@ Importing the old alumni Excel sheet, formerly FR-3.7. The developer removed it 
 
 The developer decides each of these.
 
-1. Whether admins are blocked until they accept a new constitution version (FR-6.11).
+1. ~~Whether admins are blocked until they accept a new constitution version (FR-6.11).~~ Decided: yes, as members are (NKB-703).
 2. Whether to build the optional WhatsApp channel (FR-4.17) at all.
 3. The values for N pending requests (FR-5.10) and the registration reminder period (FR-2.11).
 4. ~~Whether storing birthdays in Google Calendar counts as a transfer of data abroad that the privacy notice needs to cover.~~ Decided: the notice covers it. It says data is held by Google (Firebase, Calendar, Gmail) and Cloudflare, whose servers may be outside Ghana (NKB-201).

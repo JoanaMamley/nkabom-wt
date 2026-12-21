@@ -7,6 +7,7 @@ import { App } from './app';
 import { routes } from './app.routes';
 import { Accounts } from './core/accounts';
 import { AppUpdates } from './core/app-updates';
+import { ConstitutionGate } from './core/constitution-gate';
 import { Membership, type MemberAccess } from './core/membership';
 import { PendingRegistrations } from './core/pending-registrations';
 import { Connectivity } from './core/connectivity';
@@ -51,6 +52,10 @@ describe('App', () => {
             watch: vi.fn(),
             reset: vi.fn(),
           },
+        },
+        {
+          provide: ConstitutionGate,
+          useValue: { mustAccept: signal(null), ensure: vi.fn(), reset: vi.fn() },
         },
       ],
     }).compileComponents();

@@ -72,6 +72,12 @@ export const EDITABLE_STATUSES: readonly MemberStatus[] = ['pending', 'active'];
 /** The member's own profile (MemberProfile in worker/src/model.ts), with its times as Dates. */
 export interface MemberRecord extends MemberDetails {
   status: MemberStatus;
+  /**
+   * The constitution version the member last accepted (FR-6.8, FR-6.9): its ID and number. Missing
+   * for a member who has not accepted one.
+   */
+  constitutionVersionId?: string;
+  constitutionVersion?: string | null;
   /** Registration date. */
   createdAt: Date;
   /** Last updated (FR-2.5). */

@@ -85,11 +85,38 @@ export type MemberSortField =
 /** 1 for ascending, -1 for descending, as PrimeNG's table gives it. */
 export type SortOrder = 1 | -1;
 
+/**
+ * Who has accepted the current constitution version (FR-6.10, NKB-703): those who have, and the
+ * pending and approved members still to, whom the site holds to it (core/constitution-gate.ts).
+ */
+export type ConstitutionFilter = 'accepted' | 'toAccept';
+
+export const CONSTITUTION_FILTER_LABELS: Record<ConstitutionFilter, string> = {
+  accepted: 'Accepted the current version',
+  toAccept: 'Still to accept it',
+};
+
 /** What the list is narrowed to. Null for a filter not set. */
 export interface MemberFilters {
   search: string;
   status: MemberStatus | null;
   graduationYear: number | null;
+  constitution: ConstitutionFilter | null;
+}
+
+/** The member statuses held to the current constitution version, as ConstitutionGate holds them. */
+const BOUND_STATUSES: readonly MemberStatus[] = ['pending', 'active'];
+
+/**
+ * Whether the member has yet to accept the current constitution version, given by its ID (null
+ * before the first is published, or if it could not be read): a pending or approved member only.
+ */
+export function toAccept(member: Member, currentVersionId: string | null): boolean {
+  return (
+    currentVersionId !== null &&
+    BOUND_STATUSES.includes(member.status) &&
+    member.constitutionVersionId !== currentVersionId
+  );
 }
 
 /** Rows a page of the list shows at first. */
@@ -103,6 +130,7 @@ export class MemberListView {
   readonly search = signal('');
   readonly status = signal<MemberStatus | null>(null);
   readonly graduationYear = signal<number | null>(null);
+  readonly constitution = signal<ConstitutionFilter | null>(null);
   readonly sortField = signal<MemberSortField>('createdAt');
   readonly sortOrder = signal<SortOrder>(-1);
   readonly first = signal(0);
@@ -287,13 +315,32 @@ export function matchesName(member: Pick<Member, 'firstNames' | 'surname'>, sear
 }
 
 /** The members the filters let through. */
-export function filterMembers(members: readonly Member[], filters: MemberFilters): Member[] {
+export function filterMembers(
+  members: readonly Member[],
+  filters: MemberFilters,
+  currentVersionId: string | null = null,
+): Member[] {
   return members.filter(
     (member) =>
       (filters.status === null || member.status === filters.status) &&
       (filters.graduationYear === null || member.graduationYear === filters.graduationYear) &&
+      matchesConstitution(member, filters.constitution, currentVersionId) &&
       matchesName(member, filters.search),
   );
+}
+
+/** Without the current version, the constitution filter cannot be told, so it lets all through. */
+function matchesConstitution(
+  member: Member,
+  filter: ConstitutionFilter | null,
+  currentVersionId: string | null,
+): boolean {
+  if (filter === null || currentVersionId === null) {
+    return true;
+  }
+  return filter === 'toAccept'
+    ? toAccept(member, currentVersionId)
+    : member.constitutionVersionId === currentVersionId;
 }
 
 const collator = new Intl.Collator('en', { sensitivity: 'base', numeric: true });

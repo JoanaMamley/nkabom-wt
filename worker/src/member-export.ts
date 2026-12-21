@@ -26,7 +26,7 @@ export const MAX_EXPORT_MEMBERS = 2000;
 
 /**
  * POST /v1/members/export with the format, the user IDs of the members exported and the filters
- * the list had: { format, uids, filters: { status, graduationYear, searched } }. Needs a recent
+ * the list had: { format, uids, filters: { status, graduationYear, constitution, searched } }. Needs a recent
  * sign-in, as the file holds every member's personal details. Records members.export with the
  * format, how many members, and the filters; for a name search only that there was one, as the
  * search text may be a member's name, which the log never holds (model.ts). Answers with
@@ -48,6 +48,7 @@ export async function exportMembers(request: Request, env: Env, admin: Account):
     members: uids.length,
     status: filters.status,
     graduationYear: filters.graduationYear,
+    constitution: filters.constitution,
     searched: filters.searched,
   });
   await commit(env, batch);
@@ -85,19 +86,25 @@ function checkUids(value: unknown): string[] {
 interface ExportFilters {
   status: string | null;
   graduationYear: number | null;
+  /** Who has accepted the current constitution version (FR-6.10, NKB-703). */
+  constitution: string | null;
   searched: boolean;
 }
+
+const CONSTITUTION_FILTERS: readonly string[] = ['accepted', 'toAccept'];
 
 function checkFilters(value: unknown): ExportFilters {
   const filters = (value ?? {}) as Record<string, unknown>;
   const status = filters['status'] ?? null;
   const graduationYear = filters['graduationYear'] ?? null;
+  const constitution = filters['constitution'] ?? null;
   const searched = filters['searched'] ?? false;
   if (
     typeof filters !== 'object' ||
     Array.isArray(filters) ||
     (status !== null && !MEMBER_STATUSES.includes(status as (typeof MEMBER_STATUSES)[number])) ||
     (graduationYear !== null && !Number.isInteger(graduationYear)) ||
+    (constitution !== null && !CONSTITUTION_FILTERS.includes(constitution as string)) ||
     typeof searched !== 'boolean'
   ) {
     throw new HttpError(400, 'The filters are not valid');
@@ -105,6 +112,7 @@ function checkFilters(value: unknown): ExportFilters {
   return {
     status: status as string | null,
     graduationYear: graduationYear as number | null,
+    constitution: constitution as string | null,
     searched,
   };
 }
