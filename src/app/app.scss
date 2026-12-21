@@ -170,7 +170,9 @@ main {
 
 .footer-links {
   display: flex;
-  gap: 0.5rem;
+  // Three links once logged in (NKB-701): on a narrow phone they wrap rather than overflow.
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
 }
 
 .powered-by {

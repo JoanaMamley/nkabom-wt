@@ -5,7 +5,7 @@ import { Badge } from 'primeng/badge';
 import { Membership } from '../core/membership';
 import { PendingRegistrations } from '../core/pending-registrations';
 import { Session } from '../core/session';
-import { memberMayOpen, NAV_GROUPS, type NavPage } from '../pages';
+import { accessForRole, memberMayOpen, NAV_GROUPS, type NavPage } from '../pages';
 import { ThemeToggle } from '../theme-toggle/theme-toggle';
 
 /**
@@ -32,8 +32,7 @@ export class SideNav {
   protected readonly groups = computed(() => {
     // Until the Worker gives the role, as when it cannot be reached, the member pages only.
     const role = this.session.role() ?? 'member';
-    // A member's pages wait for their profile; until it comes, Home only.
-    const access = role === 'member' ? (this.membership.access() ?? 'home') : 'all';
+    const access = accessForRole(role, this.membership.access());
     return NAV_GROUPS.filter((group) => group.roles.includes(role))
       .map((group) => ({
         ...group,
