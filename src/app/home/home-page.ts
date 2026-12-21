@@ -3,10 +3,12 @@ import { Router, RouterLink } from '@angular/router';
 
 import { Accounts } from '../core/accounts';
 import { Api } from '../core/api';
+import { ConstitutionGate } from '../core/constitution-gate';
 import { Membership } from '../core/membership';
 import { UNREACHABLE } from '../core/messages';
 import { type MemberStatus } from '../core/profile';
 import { type Me, Session } from '../core/session';
+import { ConstitutionAcceptance } from '../constitution/constitution-acceptance';
 import { DeleteAccount } from '../delete-account/delete-account';
 import { ProfileForm } from '../profile-form/profile-form';
 
@@ -16,10 +18,12 @@ import { ProfileForm } from '../profile-form/profile-form';
  * - pending: a member whose registration awaits approval: their waiting page (FR-2.9, NKB-306).
  * - rejected: a member whose registration was not approved.
  * - deactivated: a member whose membership an admin has deactivated.
+ * - accept: a member or admin who has a new constitution version to accept (FR-6.9, NKB-703).
  * - ready: an approved member, or an admin.
  * - error: the role or profile could not be loaded.
  */
-type State = 'loading' | 'register' | 'pending' | 'rejected' | 'deactivated' | 'ready' | 'error';
+type State =
+  'loading' | 'register' | 'pending' | 'rejected' | 'deactivated' | 'accept' | 'ready' | 'error';
 
 const STATES: Record<MemberStatus, State> = {
   pending: 'pending',
@@ -33,24 +37,27 @@ const STATES: Record<MemberStatus, State> = {
  * here, as the first thing after their first login (FR-2.1); one awaiting approval gets the
  * waiting page, the only page besides My profile and the constitution they may open until
  * approved (FR-2.9, NKB-306, core/guards.ts). It follows the member's profile as Membership watches
- * it, so an admin's decision shows at once, without a reload (NKB-307).
+ * it, so an admin's decision shows at once, without a reload (NKB-307). Once a new constitution
+ * version is published, a member or admin who has not accepted it gets only that version and the
+ * accept button here (NKB-703, core/constitution-gate.ts).
  */
 @Component({
   selector: 'app-home-page',
-  imports: [DeleteAccount, ProfileForm, RouterLink],
+  imports: [ConstitutionAcceptance, DeleteAccount, ProfileForm, RouterLink],
   templateUrl: './home-page.html',
 })
 export class HomePage implements OnInit {
   private readonly accounts = inject(Accounts);
   private readonly api = inject(Api);
   private readonly membership = inject(Membership);
+  private readonly gate = inject(ConstitutionGate);
   private readonly router = inject(Router);
   private readonly session = inject(Session);
   private readonly pendingTasks = inject(PendingTasks);
 
   /** Loading the role, and for a member the first answer about their profile. */
   private readonly phase = signal<'loading' | 'loaded' | 'error'>('loading');
-  private readonly member = signal(false);
+  protected readonly member = signal(false);
   /** Set once the registration is sent, until the profile it made arrives. */
   private readonly sent = signal(false);
 
@@ -61,11 +68,15 @@ export class HomePage implements OnInit {
     }
     // Admins are not members and have no profile to fill in (FR-1.5).
     if (!this.member()) {
-      return 'ready';
+      return this.gate.mustAccept() ? 'accept' : 'ready';
     }
     const profile = this.membership.profile();
     if (profile === undefined) {
       return 'loading';
+    }
+    // Only a pending or approved member's (ConstitutionGate).
+    if (this.gate.mustAccept()) {
+      return 'accept';
     }
     if (!profile) {
       return this.sent() ? 'pending' : 'register';
@@ -114,6 +125,7 @@ export class HomePage implements OnInit {
       if (me.role === 'member') {
         await this.membership.watch(me.uid);
       }
+      await this.gate.ensure(me.uid, me.role);
       this.phase.set('loaded');
     } catch {
       // A 401 has logged out already; otherwise offline, or the Worker or Firestore failing.

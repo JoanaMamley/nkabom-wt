@@ -70,6 +70,20 @@ export class Constitution {
     return data && toVersion(id, data);
   }
 
+  /**
+   * The ID of the version an admin last accepted (FR-6.11, NKB-703), from their own users record,
+   * which they may read; null if none. A member's comes with their profile.
+   */
+  async acceptedByAdmin(uid: string): Promise<string | null> {
+    const accepted = (await this.read('users', uid))?.['constitutionVersionId'];
+    return typeof accepted === 'string' ? accepted : null;
+  }
+
+  /** The account accepts the current version (FR-6.9, NKB-703), given by its ID. */
+  async accept(versionId: string): Promise<void> {
+    await this.api.post('/v1/constitution/accept', { versionId });
+  }
+
   /** An admin publishes a new version (NKB-702), which becomes the current one. */
   publish(version: NewConstitutionVersion): Promise<ConstitutionVersionSummary> {
     return this.api.post('/v1/constitution', version);

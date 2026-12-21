@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
+import { ConstitutionGate } from '../core/constitution-gate';
 import { Membership } from '../core/membership';
 import { PendingRegistrations } from '../core/pending-registrations';
 import { Session } from '../core/session';
@@ -14,18 +15,21 @@ describe('SideNav (NKB-214)', () => {
   const session = { role: signal<string | null>(null), logOut: vi.fn() };
   const access = signal<string | null>('all');
   const pendingCount = signal<number | null>(null);
+  const mustAccept = signal<{ id: string } | null>(null);
   let navigate: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
     session.logOut.mockReset().mockResolvedValue(undefined);
     access.set('all');
     pendingCount.set(null);
+    mustAccept.set(null);
     TestBed.configureTestingModule({
       imports: [SideNav],
       providers: [
         provideRouter([]),
         { provide: Session, useValue: session },
         { provide: Membership, useValue: { access } },
+        { provide: ConstitutionGate, useValue: { mustAccept } },
         { provide: PendingRegistrations, useValue: { count: pendingCount } },
         { provide: Theme, useValue: { mode: signal('light'), toggle: vi.fn() } },
       ],
@@ -52,6 +56,14 @@ describe('SideNav (NKB-214)', () => {
       pages.map(({ label, link }) => [label, link]),
     );
   }
+
+  it('lists Home only while a new constitution version waits to be accepted (NKB-703)', async () => {
+    mustAccept.set({ id: 'v2' });
+    for (const role of ['member', 'admin', 'primaryAdmin']) {
+      const { links } = await render(role);
+      expect(links).toEqual([['Home', '/home']]);
+    }
+  });
 
   describe('the count of registrations waiting (NKB-403)', () => {
     const registrations = (element: HTMLElement) =>

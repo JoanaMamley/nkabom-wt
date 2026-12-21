@@ -106,6 +106,16 @@ describe('POST /v1/constitution (FR-6.4 to FR-6.6, NKB-702)', () => {
     }
   });
 
+  it('records the version as accepted by the admin who published it (NKB-703)', async () => {
+    const published = (await (await publish(VERSION)).json()) as { id: string };
+
+    expect(firestore.docs.get('users/kofi')).toMatchObject({
+      constitutionVersionId: published.id,
+      constitutionVersion: '1.0',
+      constitutionAcceptedAt: firestore.now,
+    });
+  });
+
   it('keeps earlier versions as they were, listing the newest first', async () => {
     await publish(VERSION);
     const [[firstPath, first]] = versions();
@@ -173,5 +183,117 @@ describe('POST /v1/constitution (FR-6.4 to FR-6.6, NKB-702)', () => {
   it('cannot change or delete a version: there is no such endpoint', async () => {
     expect((await publish(VERSION, 'kofi', 'PATCH')).status).toBe(405);
     expect((await publish(VERSION, 'kofi', 'DELETE')).status).toBe(405);
+  });
+});
+
+describe('POST /v1/constitution/accept (FR-6.9, FR-6.11, NKB-703)', () => {
+  let current: string;
+
+  // Version 2.0 is current. Ama, a member, accepted 1.0 at registration.
+  beforeEach(async () => {
+    await publish(VERSION);
+    const [[firstPath]] = versions();
+    const first = firstPath.split('/')[1];
+    current = ((await (await publish({ ...VERSION, version: '2.0' })).json()) as { id: string })
+      .id;
+    firestore.docs.set('members/ama', {
+      firstNames: 'Ama',
+      status: 'active',
+      constitutionVersionId: first,
+      constitutionVersion: '1.0',
+      updatedAt: new Date('2026-01-01'),
+    });
+    firestore.docs.set('users/esi', { role: 'admin', email: 'esi@example.com', name: 'Esi' });
+  });
+
+  function accept(body: unknown, uid: string | null = 'ama') {
+    const request = new Request('https://api.test/v1/constitution/accept', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(uid ? signedIn(uid) : {}) },
+      body: JSON.stringify(body),
+    }) as Request<unknown, IncomingRequestCfProperties>;
+    return worker.fetch(request, env);
+  }
+
+  it("records a member's acceptance of the current version on their profile", async () => {
+    const response = await accept({ versionId: current });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ versionId: current, version: '2.0' });
+    expect(firestore.docs.get('members/ama')).toMatchObject({
+      constitutionVersionId: current,
+      constitutionVersion: '2.0',
+      constitutionAcceptedAt: firestore.now,
+      // Accepting is not a change to their details (FR-2.5).
+      updatedAt: new Date('2026-01-01'),
+    });
+  });
+
+  it('records a pending member too, as every member is held to it', async () => {
+    firestore.docs.set('members/ama', { status: 'pending' });
+
+    expect((await accept({ versionId: current })).status).toBe(200);
+    expect(firestore.docs.get('members/ama')).toMatchObject({ constitutionVersionId: current });
+  });
+
+  it("records an admin's acceptance on their account, as admins have no profile", async () => {
+    expect((await accept({ versionId: current }, 'esi')).status).toBe(200);
+    expect(firestore.docs.get('users/esi')).toMatchObject({
+      constitutionVersionId: current,
+      constitutionVersion: '2.0',
+      constitutionAcceptedAt: firestore.now,
+    });
+    expect(firestore.docs.has('members/esi')).toBe(false);
+  });
+
+  it('refuses a version that is no longer the current one, so no one accepts one unread', async () => {
+    const first = versions()
+      .map(([path]) => path.split('/')[1])
+      .find((id) => id !== current)!;
+
+    expect(await errorOf(await accept({ versionId: first }))).toEqual({
+      status: 409,
+      error: 'A new version of the constitution has been published. Read it and accept that one.',
+      code: 'constitution-changed',
+    });
+    expect(firestore.docs.get('members/ama')).toMatchObject({ constitutionVersion: '1.0' });
+  });
+
+  it.each(['rejected', 'deactivated'])(
+    'refuses a %s member, who sees only Home',
+    async (status) => {
+      firestore.docs.set('members/ama', { status });
+
+      expect((await accept({ versionId: current })).status).toBe(403);
+      expect(firestore.docs.get('members/ama')).toEqual({ status });
+    },
+  );
+
+  it('refuses a member who has not registered: the registration form accepts it', async () => {
+    firestore.docs.delete('members/ama');
+
+    expect((await accept({ versionId: current })).status).toBe(403);
+    expect(firestore.docs.has('members/ama')).toBe(false);
+  });
+
+  it('changes nothing for a version already accepted', async () => {
+    await accept({ versionId: current });
+    const first = firestore.now;
+    firestore.now = new Date('2026-10-24T10:00:00.000Z');
+
+    expect((await accept({ versionId: current })).status).toBe(200);
+    // Still when they first accepted it.
+    expect(firestore.docs.get('members/ama')).toMatchObject({ constitutionAcceptedAt: first });
+  });
+
+  it.each([
+    ['no version', {}, 'Say which version you accept'],
+    ['another field', { versionId: 'x', constitutionVersion: '9' }, 'constitutionVersion cannot be set'],
+  ])('refuses %s', async (_case, body, message) => {
+    expect(await errorOf(await accept(body))).toMatchObject({ status: 400, error: message });
+  });
+
+  it('needs a sign-in', async () => {
+    expect((await accept({ versionId: current }, null)).status).toBe(401);
   });
 });

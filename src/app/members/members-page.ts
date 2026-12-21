@@ -19,6 +19,7 @@ import { type TableLazyLoadEvent, TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 
 import { ApiError } from '../core/api';
+import { Constitution, type ConstitutionVersionSummary } from '../core/constitution';
 import {
   type ExportFormat,
   MAX_EXPORT_MEMBERS,
@@ -26,6 +27,8 @@ import {
   TOO_MANY_TO_EXPORT,
 } from '../core/member-export';
 import {
+  CONSTITUTION_FILTER_LABELS,
+  type ConstitutionFilter,
   filterMembers,
   graduationYears,
   type Member,
@@ -36,6 +39,7 @@ import {
   sortMembers,
   STATUS_LABELS,
   STATUS_SEVERITIES,
+  toAccept,
 } from '../core/members';
 import { SOMETHING_WENT_WRONG, UNREACHABLE } from '../core/messages';
 import type { MemberStatus } from '../core/profile';
@@ -73,7 +77,9 @@ interface PhotoLink {
  * the list. The records are read once from Firestore (Members) and everything else happens in the
  * browser, so it stays quick with 1,000 members; photos are fetched only for the rows on screen.
  * Export saves the members the search and filters let through, in the list's order, to CSV or
- * Excel (FR-3.6, NKB-404).
+ * Excel (FR-3.6, NKB-404). Admins see which constitution version each member accepted, marked
+ * when it is not the current one, and filter by who has accepted the current version (FR-6.10,
+ * NKB-703), for one more read: the current version.
  */
 @Component({
   selector: 'app-members-page',
@@ -83,6 +89,7 @@ interface PhotoLink {
 })
 export class MembersPage implements OnInit {
   private readonly members = inject(Members);
+  private readonly constitution = inject(Constitution);
   private readonly memberExport = inject(MemberExport);
   private readonly pendingTasks = inject(PendingTasks);
 
@@ -91,6 +98,16 @@ export class MembersPage implements OnInit {
     label: STATUS_LABELS[value],
     value,
   }));
+
+  protected readonly constitutionOptions = (['accepted', 'toAccept'] as const).map((value) => ({
+    label: CONSTITUTION_FILTER_LABELS[value],
+    value,
+  }));
+  /**
+   * The current constitution version, for who has accepted it; null before the first is
+   * published, or if it could not be read, when the list shows without the filter.
+   */
+  protected readonly currentConstitution = signal<ConstitutionVersionSummary | null>(null);
 
   protected readonly state = signal<State>('loading');
   protected readonly loadError = signal<string>(SOMETHING_WENT_WRONG);
@@ -122,6 +139,9 @@ export class MembersPage implements OnInit {
   protected get graduationYear() {
     return this.view().graduationYear;
   }
+  protected get constitutionFilter() {
+    return this.view().constitution;
+  }
   protected get sortField() {
     return this.view().sortField;
   }
@@ -140,11 +160,16 @@ export class MembersPage implements OnInit {
   /** The members the search and filters let through, in the chosen order. */
   protected readonly shown = computed(() =>
     sortMembers(
-      filterMembers(this.all(), {
-        search: this.search(),
-        status: this.status(),
-        graduationYear: this.graduationYear(),
-      }),
+      filterMembers(
+        this.all(),
+        {
+          search: this.search(),
+          status: this.status(),
+          graduationYear: this.graduationYear(),
+          constitution: this.constitutionFilter(),
+        },
+        this.currentConstitution()?.id ?? null,
+      ),
       this.sortField(),
       this.sortOrder(),
     ),
@@ -156,7 +181,11 @@ export class MembersPage implements OnInit {
   );
 
   protected readonly filtered = computed(
-    () => this.search().trim() !== '' || this.status() !== null || this.graduationYear() !== null,
+    () =>
+      this.search().trim() !== '' ||
+      this.status() !== null ||
+      this.graduationYear() !== null ||
+      (this.constitutionFilter() !== null && this.currentConstitution() !== null),
   );
 
   private readonly photos = signal<ReadonlyMap<string, PhotoLink>>(new Map());
@@ -204,7 +233,13 @@ export class MembersPage implements OnInit {
     this.state.set('loading');
     try {
       this.view.set(await this.members.view());
-      this.all.set(await this.members.list());
+      const [all, index] = await Promise.all([
+        this.members.list(),
+        // Without it the list still shows, only without who has accepted the current version.
+        this.constitution.loadIndex().catch(() => null),
+      ]);
+      this.all.set(all);
+      this.currentConstitution.set(index?.current ?? null);
       this.state.set('ready');
     } catch (error) {
       const code = (error as { code?: string } | null)?.code;
@@ -242,6 +277,8 @@ export class MembersPage implements OnInit {
         search: this.search(),
         status: this.status(),
         graduationYear: this.graduationYear(),
+        // Only as applied: without the current version it lets everyone through.
+        constitution: this.currentConstitution() ? this.constitutionFilter() : null,
       });
       this.exportDone.set(
         `${members.length} ${members.length === 1 ? 'member' : 'members'} saved to ${file}.`,
@@ -272,6 +309,11 @@ export class MembersPage implements OnInit {
     return STATUS_SEVERITIES[member.status];
   }
 
+  /** Whether the member has yet to accept the current constitution version (FR-6.10). */
+  protected toAccept(member: Member): boolean {
+    return toAccept(member, this.currentConstitution()?.id ?? null);
+  }
+
   protected photoUrl(member: Member): string | null {
     return this.photos().get(member.photoPath)?.url ?? null;
   }
@@ -292,10 +334,16 @@ export class MembersPage implements OnInit {
     this.first.set(0);
   }
 
+  protected setConstitutionFilter(value: ConstitutionFilter | null): void {
+    this.constitutionFilter.set(value ?? null);
+    this.first.set(0);
+  }
+
   protected clearFilters(): void {
     this.search.set('');
     this.status.set(null);
     this.graduationYear.set(null);
+    this.constitutionFilter.set(null);
     this.first.set(0);
   }
 

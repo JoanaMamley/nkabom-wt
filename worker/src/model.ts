@@ -72,6 +72,15 @@ export interface UserRecord {
   /** When the admin was last deactivated, kept after a reactivation. */
   deactivatedAt?: Date;
   reactivatedAt?: Date;
+  /**
+   * The constitution version an admin last accepted (FR-6.11, NKB-703), as members' are kept in
+   * members/{uid}: admins have no profile. The developer decided admins are held to it as members
+   * are, so until they accept the current version they see only it. Publishing a version records
+   * it as accepted by the admin who published it.
+   */
+  constitutionVersionId?: string;
+  constitutionVersion?: string;
+  constitutionAcceptedAt?: Date;
   createdAt: Date;
 }
 
@@ -108,8 +117,7 @@ export interface MemberProfile {
   /**
    * The constitution version the member accepted (FR-6.8): its document ID in
    * constitutionVersions, its version number as published, and when. Missing for a member who
-   * has not accepted one yet. NKB-703 changes these when a member accepts a later
-   * version.
+   * has not accepted one yet. Accepting a later version replaces them (NKB-703).
    */
   constitutionVersionId?: string;
   constitutionVersion?: string;

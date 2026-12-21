@@ -56,9 +56,17 @@ export function isMemberPage(link: string): boolean {
 /**
  * The pages an account may open, for the sidebar and the footer: an admin all of them; a member
  * what their profile allows, Home only until it comes. Until the Worker gives the role (null), as
- * when it cannot be reached, the account counts as a member.
+ * when it cannot be reached, the account counts as a member. Anyone with a new constitution
+ * version to accept (mustAccept, NKB-703) may open Home only, which shows it.
  */
-export function accessForRole(role: string | null, member: MemberAccess | null): MemberAccess {
+export function accessForRole(
+  role: string | null,
+  member: MemberAccess | null,
+  mustAccept = false,
+): MemberAccess {
+  if (mustAccept) {
+    return 'home';
+  }
   return (role ?? 'member') === 'member' ? (member ?? 'home') : 'all';
 }
 

@@ -18,8 +18,19 @@ const AMA: Member = {
   status: 'active',
   createdAt: new Date(2026, 10, 2, 9, 30),
   updatedAt: new Date(2026, 10, 2, 9, 30),
+  constitutionVersionId: 'v2',
+  constitutionVersion: '2.0',
 };
-const ESI: Member = { ...AMA, uid: 'esi', firstNames: 'Esi', stage: 'student', status: 'pending' };
+// Esi registered before any constitution was accepted.
+const ESI: Member = {
+  ...AMA,
+  uid: 'esi',
+  firstNames: 'Esi',
+  stage: 'student',
+  status: 'pending',
+  constitutionVersionId: undefined,
+  constitutionVersion: undefined,
+};
 
 /** A Blob's bytes, through FileReader, as jsdom's Blob has no arrayBuffer(). */
 function read(blob: Blob): Promise<ArrayBuffer> {
@@ -44,6 +55,7 @@ describe('exportRows', () => {
         'Graduation year',
         'Status',
         'Registered',
+        'Constitution accepted',
       ],
       [
         'Esi',
@@ -55,6 +67,7 @@ describe('exportRows', () => {
         2020,
         'Pending',
         ESI.createdAt,
+        null,
       ],
       [
         'Ama Serwaa',
@@ -66,6 +79,7 @@ describe('exportRows', () => {
         2020,
         'Active',
         AMA.createdAt,
+        '2.0',
       ],
     ]);
   });
@@ -110,7 +124,12 @@ describe('MemberExport', () => {
     vi.restoreAllMocks();
   });
 
-  const filters = { search: ' mensah ', status: 'active' as const, graduationYear: 2020 };
+  const filters = {
+    search: ' mensah ',
+    status: 'active' as const,
+    graduationYear: 2020,
+    constitution: 'toAccept' as const,
+  };
 
   it('records the export with the Worker, then saves the file', async () => {
     const name = await TestBed.inject(MemberExport).download([AMA, ESI], 'csv', filters);
@@ -119,7 +138,7 @@ describe('MemberExport', () => {
       format: 'csv',
       uids: ['ama', 'esi'],
       // That there was a search, never its text.
-      filters: { status: 'active', graduationYear: 2020, searched: true },
+      filters: { status: 'active', graduationYear: 2020, constitution: 'toAccept', searched: true },
     });
     expect(name).toMatch(/^nkabom-members-\d{4}-\d{2}-\d{2}\.csv$/);
     expect(saved).toHaveLength(1);
@@ -137,11 +156,12 @@ describe('MemberExport', () => {
       search: '',
       status: null,
       graduationYear: null,
+      constitution: null,
     });
 
     expect(api.post.mock.calls[0][1]).toMatchObject({
       format: 'xlsx',
-      filters: { status: null, graduationYear: null, searched: false },
+      filters: { status: null, graduationYear: null, constitution: null, searched: false },
     });
     expect(name).toMatch(/\.xlsx$/);
     expect(saved[0].blob.type).toBe(XLSX_TYPE);

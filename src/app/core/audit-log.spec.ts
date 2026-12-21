@@ -99,13 +99,14 @@ describe('the audit log (NKB-406)', () => {
               members: 12,
               status: 'active',
               graduationYear: 2020,
+              constitution: 'toAccept',
               searched: true,
             },
           }),
         ),
       ).toEqual([
         'Excel file of 12 members',
-        'Filtered by status Active, graduation year 2020, a name search',
+        'Filtered by status Active, graduation year 2020, still to accept the current constitution, a name search',
       ]);
       expect(
         detailLines(

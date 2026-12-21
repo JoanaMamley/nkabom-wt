@@ -4,6 +4,7 @@ import { provideRouter, Route, Router } from '@angular/router';
 
 import { routes } from './app.routes';
 import { Accounts } from './core/accounts';
+import { ConstitutionGate } from './core/constitution-gate';
 import { defaultDeny } from './core/guards';
 import { Membership } from './core/membership';
 import { Session } from './core/session';
@@ -46,6 +47,8 @@ describe('routes (FR-1.12)', () => {
   // An approved member unless a test says otherwise (NKB-306).
   const access = signal<string | null>('all');
   const watch = vi.fn(async () => undefined);
+  // A version to accept (NKB-703), or null for none.
+  const mustAccept = signal<{ id: string } | null>(null);
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -56,6 +59,10 @@ describe('routes (FR-1.12)', () => {
         {
           provide: Membership,
           useValue: { access, watch, profile: signal(undefined), reset: vi.fn() },
+        },
+        {
+          provide: ConstitutionGate,
+          useValue: { mustAccept, ensure: vi.fn(async () => undefined), reset: vi.fn() },
         },
       ],
     });
@@ -98,6 +105,35 @@ describe('routes (FR-1.12)', () => {
     expect(forMembers).not.toContain('/admin/members');
     // It opens every page twice, slow when the whole suite runs at once.
   }, 20_000);
+
+  describe('a new constitution version to accept (FR-6.9, FR-6.11, NKB-703)', () => {
+    beforeEach(() => {
+      user = { uid: 'ama', emailVerified: true };
+      access.set('all');
+      mustAccept.set({ id: 'v2' });
+    });
+    afterEach(() => mustAccept.set(null));
+
+    it('keeps an approved member to Home, which shows it, even by URL', async () => {
+      role.set('member');
+      const reached = await reachable();
+
+      expect(reached).toContain('/home');
+      expect(reached).not.toContain('/profile');
+      expect(reached).not.toContain('/constitution');
+      expect(reached).not.toContain('/mentors');
+    });
+
+    it('keeps an admin to Home too, as the developer decided (FR-6.11)', async () => {
+      role.set('primaryAdmin');
+      const reached = await reachable();
+
+      expect(reached).toContain('/home');
+      expect(reached).not.toContain('/admin/members');
+      expect(reached).not.toContain('/admin/constitution');
+      expect(reached).not.toContain('/admins');
+    });
+  });
 
   describe('a member not yet approved (FR-2.9, NKB-306)', () => {
     beforeEach(() => {

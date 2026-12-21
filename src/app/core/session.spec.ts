@@ -4,6 +4,7 @@ import { provideRouter, Router } from '@angular/router';
 
 import { Accounts } from './accounts';
 import { Api, ApiError } from './api';
+import { ConstitutionGate } from './constitution-gate';
 import { Membership } from './membership';
 import { PendingRegistrations } from './pending-registrations';
 import { CHECK_MS, heartbeatMs, type Me, Session, SESSION_EXPIRED } from './session';
@@ -30,6 +31,8 @@ function admin(): Me {
 
 describe('Session', () => {
   // A member approved unless a test says otherwise (NKB-306).
+  // Forgets the account at logout (NKB-703).
+  const constitutionGate = { reset: vi.fn() };
   const membership = {
     profile: signal<unknown>(undefined),
     access: signal<string | null>('all'),
@@ -54,6 +57,7 @@ describe('Session', () => {
         { provide: Accounts, useValue: accounts },
         { provide: Api, useValue: api },
         { provide: Membership, useValue: membership },
+        { provide: ConstitutionGate, useValue: constitutionGate },
         { provide: PendingRegistrations, useValue: pendingRegistrations },
       ],
     });
@@ -94,6 +98,14 @@ describe('Session', () => {
 
     await session.logOut();
     expect(membership.reset).toHaveBeenCalled();
+  });
+
+  it('forgets which constitution version the account must accept at logout (NKB-703)', async () => {
+    await session.start();
+    constitutionGate.reset.mockClear();
+
+    await session.logOut();
+    expect(constitutionGate.reset).toHaveBeenCalled();
   });
 
   it('watches nothing for an admin, who has no profile', async () => {
@@ -194,6 +206,8 @@ describe('Session', () => {
           { provide: Accounts, useValue: accounts },
           { provide: Api, useValue: api },
           { provide: Membership, useValue: membership },
+          { provide: ConstitutionGate, useValue: constitutionGate },
+          { provide: ConstitutionGate, useValue: constitutionGate },
           { provide: PendingRegistrations, useValue: pendingRegistrations },
           { provide: PendingRegistrations, useValue: pendingRegistrations },
         ],

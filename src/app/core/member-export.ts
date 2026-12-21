@@ -45,6 +45,12 @@ const COLUMNS: readonly {
   { header: 'Graduation year', width: 15, value: (member) => member.graduationYear },
   { header: 'Status', width: 12, value: (member) => STATUS_LABELS[member.status] },
   { header: 'Registered', width: 12, value: (member) => member.createdAt },
+  // FR-6.10: the version the member last accepted (NKB-703).
+  {
+    header: 'Constitution accepted',
+    width: 14,
+    value: (member) => member.constitutionVersion ?? null,
+  },
 ];
 
 /** The file's rows: the header, then one per member in the order given. */
@@ -88,6 +94,7 @@ export class MemberExport {
         filters: {
           status: filters.status,
           graduationYear: filters.graduationYear,
+          constitution: filters.constitution,
           // Whether the list was searched, never the text, which may be a member's name.
           searched: filters.search.trim() !== '',
         },

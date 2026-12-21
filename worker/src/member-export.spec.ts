@@ -62,7 +62,7 @@ function auditEntries() {
   return firestore.auditLog().map(([, entry]) => entry);
 }
 
-const FILTERS = { status: 'active', graduationYear: 2020, searched: true };
+const FILTERS = { status: 'active', graduationYear: 2020, constitution: 'toAccept', searched: true };
 
 describe('POST /v1/members/export (FR-3.6)', () => {
   it("records the export with the admin's identity and time, and gives the members' emails", async () => {
@@ -88,6 +88,7 @@ describe('POST /v1/members/export (FR-3.6)', () => {
         members: 3,
         status: 'active',
         graduationYear: 2020,
+        constitution: 'toAccept',
         searched: true,
       },
     });
@@ -99,7 +100,14 @@ describe('POST /v1/members/export (FR-3.6)', () => {
 
     expect(response.status).toBe(200);
     expect(auditEntries()[0]).toMatchObject({
-      details: { format: 'csv', members: 1, status: null, graduationYear: null, searched: false },
+      details: {
+        format: 'csv',
+        members: 1,
+        status: null,
+        graduationYear: null,
+        constitution: null,
+        searched: false,
+      },
     });
   });
 
@@ -166,6 +174,10 @@ describe('POST /v1/members/export (FR-3.6)', () => {
       { format: 'csv', uids: ['ama'], filters: { graduationYear: '2020' } },
     ],
     ['filters that are not an object', { format: 'csv', uids: ['ama'], filters: ['active'] }],
+    [
+      'an unknown constitution filter',
+      { format: 'csv', uids: ['ama'], filters: { constitution: 'refused' } },
+    ],
   ])('refuses %s, recording nothing', async (_, body) => {
     expect((await exportMembers(body)).status).toBe(400);
     expect(auditEntries()).toEqual([]);

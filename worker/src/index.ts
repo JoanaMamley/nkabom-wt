@@ -12,7 +12,7 @@ import {
   listDeletionRequests,
   requestDeletion,
 } from './account-deletion';
-import { publishConstitution } from './constitution';
+import { acceptConstitution, publishConstitution } from './constitution';
 import { approveRegistration, listRegistrations, rejectRegistration } from './registrations';
 import { preflight, withCors } from './cors';
 import { deleteDevAccount, listDevAccounts } from './dev-accounts';
@@ -171,6 +171,10 @@ async function route(request: Request, env: Env): Promise<Response> {
       // FR-6.4: an admin publishes a new version (constitution.ts).
       allow(request, 'POST');
       return publishConstitution(request, env, await requireAccount(request, env));
+    case '/v1/constitution/accept':
+      // FR-6.9, FR-6.11: a member or admin accepts the current version (constitution.ts).
+      allow(request, 'POST');
+      return acceptConstitution(request, env, await requireAccount(request, env));
     case '/v1/profile':
       allow(request, 'PATCH');
       return editProfile(request, env, await requireAccount(request, env));

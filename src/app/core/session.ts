@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 
 import { Accounts } from './accounts';
 import { Api, ApiError } from './api';
+import { ConstitutionGate } from './constitution-gate';
 import { Membership } from './membership';
 import { PendingRegistrations } from './pending-registrations';
 
@@ -64,6 +65,7 @@ export class Session {
   private readonly accounts = inject(Accounts);
   private readonly api = inject(Api);
   private readonly membership = inject(Membership);
+  private readonly constitutionGate = inject(ConstitutionGate);
   private readonly pendingRegistrations = inject(PendingRegistrations);
   private readonly router = inject(Router);
 
@@ -186,6 +188,7 @@ export class Session {
     this.signedIn.set(false);
     this.role.set(null);
     this.membership.reset();
+    this.constitutionGate.reset();
     this.pendingRegistrations.reset();
   }
 

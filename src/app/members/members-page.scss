@@ -84,6 +84,15 @@
   white-space: nowrap;
 }
 
+// The version a member accepted, with "To accept" beside it when it is not the current one.
+.constitution {
+  white-space: nowrap;
+
+  p-tag {
+    margin-left: 0.375rem;
+  }
+}
+
 // On a phone, the photo, name and graduation year, with the course and status under the name.
 @media (max-width: calc(48rem - 0.02px)) {
   .wide-only {

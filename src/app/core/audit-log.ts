@@ -137,6 +137,12 @@ const METHOD_LABELS: Record<string, string> = {
   'google.com': 'With Google',
 };
 
+/** An export's constitution filter (FR-6.10, NKB-703), as the filters line names it. */
+const CONSTITUTION_FILTERS: Record<string, string> = {
+  accepted: 'accepted the current constitution',
+  toAccept: 'still to accept the current constitution',
+};
+
 const ROLE_LABELS: Record<string, string> = {
   member: 'Member',
   admin: 'Admin',
@@ -187,6 +193,8 @@ export function detailLines(entry: AuditEntry): string[] {
     const filters = [
       text('status') && `status ${STATUS_LABELS[text('status') as MemberStatus] ?? text('status')}`,
       text('graduationYear') && `graduation year ${text('graduationYear')}`,
+      text('constitution') &&
+        (CONSTITUTION_FILTERS[text('constitution')!] ?? `constitution ${text('constitution')}`),
       details['searched'] === true && 'a name search',
     ].filter(Boolean);
     shown.add('searched');

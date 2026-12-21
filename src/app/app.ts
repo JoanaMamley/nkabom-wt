@@ -13,6 +13,7 @@ import { filter, map } from 'rxjs';
 import { ConfirmSignIn } from './confirm-sign-in/confirm-sign-in';
 import { AppUpdates } from './core/app-updates';
 import { Connectivity } from './core/connectivity';
+import { ConstitutionGate } from './core/constitution-gate';
 import { Membership } from './core/membership';
 import { Session } from './core/session';
 import { OfflinePage } from './offline/offline-page';
@@ -35,6 +36,7 @@ export class App {
   private readonly route = inject(ActivatedRoute);
   private readonly session = inject(Session);
   private readonly membership = inject(Membership);
+  private readonly gate = inject(ConstitutionGate);
   private readonly menuButton = viewChild<ElementRef<HTMLButtonElement>>('menuButton');
 
   /** Whether the sidebar is open on a phone, where it is a menu over the page (NKB-214). */
@@ -91,7 +93,11 @@ export class App {
     if (!this.session.signedIn()) {
       return false;
     }
-    const access = accessForRole(this.session.role(), this.membership.access());
+    const access = accessForRole(
+      this.session.role(),
+      this.membership.access(),
+      this.gate.mustAccept() !== null,
+    );
     return memberMayOpen(access, '/constitution');
   });
 }
