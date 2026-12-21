@@ -230,8 +230,12 @@ export interface ConstitutionVersionSummary {
   /** The short summary of changes (FR-6.5). */
   summary: string;
   publishedAt: Date;
-  /** The publishing admin's name or email, copied in as the audit log does. */
-  publishedBy: string | null;
+  /**
+   * The publishing admin's user ID, never their name or email: every logged-in account reads this
+   * document, and an admin's email is not for members. The archive looks the admin up in users,
+   * which only admins read, and the audit log records them in full (FR-6.6).
+   */
+  publishedByUid: string;
 }
 
 /**

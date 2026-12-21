@@ -11,7 +11,7 @@ describe('ConstitutionPage (NKB-701)', () => {
     effectiveDate: '2026-12-01',
     summary: 'Changes.',
     publishedAt: new Date(),
-    publishedBy: 'Efua Asante',
+    publishedByUid: 'efua',
   });
   const constitution = { loadIndex: vi.fn(), loadVersion: vi.fn() };
 

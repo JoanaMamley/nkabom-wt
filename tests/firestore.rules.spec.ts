@@ -372,7 +372,7 @@ describe('constitution (NKB-702)', () => {
     version: '1.0',
     effectiveDate: '2026-12-01',
     summary: 'First version.',
-    publishedBy: 'Efua Asante',
+    publishedByUid: 'efua',
     text: '# Article 1\nThe name.',
   };
 

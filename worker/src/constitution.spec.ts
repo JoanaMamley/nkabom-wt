@@ -73,11 +73,11 @@ describe('POST /v1/constitution (FR-6.4 to FR-6.6, NKB-702)', () => {
       version: '1.0',
       effectiveDate: '2026-12-01',
       summary: 'First version.',
-      publishedBy: 'Kofi Boateng',
+      publishedByUid: 'kofi',
     });
     const [[path, record]] = versions();
     expect(path).toBe(`constitutionVersions/${published.id}`);
-    expect(record).toMatchObject({ version: '1.0', text: TEXT, publishedBy: 'Kofi Boateng' });
+    expect(record).toMatchObject({ version: '1.0', text: TEXT, publishedByUid: 'kofi' });
     expect(firestore.docs.get('constitution/current')).toMatchObject({
       current: { id: published.id, version: '1.0' },
       versions: [{ id: published.id, version: '1.0', summary: 'First version.' }],
@@ -92,6 +92,18 @@ describe('POST /v1/constitution (FR-6.4 to FR-6.6, NKB-702)', () => {
       },
     ]);
     expect(firestore.dataCommits).toHaveLength(1);
+  });
+
+  it("keeps the admin's name and email out of what every logged-in account reads", async () => {
+    await publish(VERSION);
+
+    // Every logged-in account reads both documents; the admin is named only by user ID.
+    const [[, record]] = versions();
+    const index = firestore.docs.get('constitution/current');
+    for (const readable of [record, index]) {
+      expect(JSON.stringify(readable)).not.toContain('kofi@example.com');
+      expect(JSON.stringify(readable)).not.toContain('Kofi Boateng');
+    }
   });
 
   it('keeps earlier versions as they were, listing the newest first', async () => {

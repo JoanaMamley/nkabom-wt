@@ -17,7 +17,9 @@ import {
   Validators,
 } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { ConfirmationService } from 'primeng/api';
 import { ButtonDirective, ButtonLabel } from 'primeng/button';
+import { ConfirmDialog } from 'primeng/confirmdialog';
 import { DatePicker } from 'primeng/datepicker';
 import { FileUpload, type FileUploadHandlerEvent } from 'primeng/fileupload';
 import { InputText } from 'primeng/inputtext';
@@ -25,9 +27,11 @@ import { Panel } from 'primeng/panel';
 import { Textarea } from 'primeng/textarea';
 
 import { ApiError } from '../core/api';
+import { AuditLog } from '../core/audit-log';
 import {
   Constitution,
   type ConstitutionIndex,
+  type ConstitutionVersionSummary,
   MAX_CONSTITUTION_SUMMARY_LENGTH,
   MAX_CONSTITUTION_TEXT_LENGTH,
   MAX_CONSTITUTION_VERSION_LENGTH,
@@ -57,6 +61,7 @@ const MAX_FILE_BYTES = 2 * 1024 * 1024;
   imports: [
     ButtonDirective,
     ButtonLabel,
+    ConfirmDialog,
     ConstitutionReader,
     DatePicker,
     DatePipe,
@@ -69,9 +74,12 @@ const MAX_FILE_BYTES = 2 * 1024 * 1024;
   ],
   templateUrl: './constitution-admin-page.html',
   styleUrl: './constitution-admin-page.scss',
+  providers: [ConfirmationService],
 })
 export class ConstitutionAdminPage implements OnInit {
   private readonly constitution = inject(Constitution);
+  private readonly auditLog = inject(AuditLog);
+  private readonly confirmation = inject(ConfirmationService);
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly pendingTasks = inject(PendingTasks);
 
@@ -107,6 +115,8 @@ export class ConstitutionAdminPage implements OnInit {
 
   protected readonly state = signal<State>('loading');
   protected readonly index = signal<ConstitutionIndex | null>(null);
+  /** Each admin's name or email by user ID, for who published each version. */
+  private readonly admins = signal<ReadonlyMap<string, string>>(new Map());
   protected readonly submitted = signal(false);
   protected readonly busy = signal(false);
   protected readonly done = signal<string | null>(null);
@@ -122,11 +132,23 @@ export class ConstitutionAdminPage implements OnInit {
   protected async load(): Promise<void> {
     this.state.set('loading');
     try {
-      this.index.set(await this.constitution.loadIndex());
+      // The admins in parallel, as the audit log's admin filter has them, deleted ones included.
+      // Without them the archive still shows, only without who published each version.
+      const [index, admins] = await Promise.all([
+        this.constitution.loadIndex(),
+        this.auditLog.actors().catch(() => []),
+      ]);
+      this.index.set(index);
+      this.admins.set(new Map(admins.map(({ uid, label }) => [uid, label])));
       this.state.set('ready');
     } catch {
       this.state.set('error');
     }
+  }
+
+  /** Who published the version, or null if not known, as for one saved before it was recorded. */
+  protected publisher(version: ConstitutionVersionSummary): string | null {
+    return (version.publishedByUid && this.admins().get(version.publishedByUid)) || null;
   }
 
   /** Puts a text file's contents in the text box, replacing what was there. */
@@ -146,21 +168,28 @@ export class ConstitutionAdminPage implements OnInit {
     }
   }
 
-  protected async publish(): Promise<void> {
+  /** Asks the admin to confirm, as a version cannot be changed or deleted once published. */
+  protected publish(): void {
     this.submitted.set(true);
     this.done.set(null);
     if (this.form.invalid || this.busy()) {
       return;
     }
+    const version = this.form.getRawValue().version.trim();
+    this.confirmation.confirm({
+      header: `Publish version ${version}?`,
+      message:
+        'It becomes the current constitution at once, and it cannot be changed or deleted afterwards.',
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Publish',
+      rejectLabel: 'Cancel',
+      rejectButtonProps: { severity: 'secondary', outlined: true },
+      accept: () => void this.pendingTasks.run(() => this.send(version)),
+    });
+  }
+
+  private async send(version: string): Promise<void> {
     const value = this.form.getRawValue();
-    const version = value.version.trim();
-    if (
-      !confirm(
-        `Publish version ${version}? It becomes the current constitution at once, and it cannot be changed or deleted afterwards.`,
-      )
-    ) {
-      return;
-    }
     this.busy.set(true);
     this.error.set(null);
     try {

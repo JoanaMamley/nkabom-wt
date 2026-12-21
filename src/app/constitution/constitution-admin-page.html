@@ -177,8 +177,8 @@
               <p class="muted">
                 In effect from {{ version.effectiveDate | date: 'd MMMM y' }}. Published
                 {{ version.publishedAt | date: 'd MMMM y, HH:mm' }}
-                @if (version.publishedBy) {
-                  by {{ version.publishedBy }}
+                @if (publisher(version); as name) {
+                  by {{ name }}
                 }
               </p>
               <p class="summary">{{ version.summary }}</p>
@@ -193,4 +193,5 @@
       }
     }
   }
+  <p-confirmdialog [style]="{ width: '32rem' }" [breakpoints]="{ '36rem': '95vw' }" />
 </section>

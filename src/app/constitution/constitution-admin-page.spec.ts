@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { ApiError } from '../core/api';
+import { AuditLog } from '../core/audit-log';
 import { Constitution } from '../core/constitution';
 import { ConstitutionAdminPage } from './constitution-admin-page';
 
@@ -20,9 +21,11 @@ describe('ConstitutionAdminPage (NKB-702)', () => {
     effectiveDate: '2026-12-01',
     summary: `What changed in ${version}.`,
     publishedAt: new Date(2026, 10, 20, 9, 30),
-    publishedBy: 'Efua Asante',
+    publishedByUid: 'efua',
   });
   const constitution = { loadIndex: vi.fn(), publish: vi.fn() };
+  // The admins, as the audit log's admin filter lists them, named by user ID in each version.
+  const auditLog = { actors: vi.fn() };
 
   beforeEach(() => {
     constitution.loadIndex.mockReset().mockResolvedValue({
@@ -30,9 +33,15 @@ describe('ConstitutionAdminPage (NKB-702)', () => {
       versions: [summary('v2', '2.0'), summary('v1', '1.0')],
     });
     constitution.publish.mockReset().mockResolvedValue(summary('v3', '3.0'));
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    auditLog.actors
+      .mockReset()
+      .mockResolvedValue([{ uid: 'efua', label: 'Efua Asante', deleted: false }]);
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: Constitution, useValue: constitution }],
+      providers: [
+        provideRouter([]),
+        { provide: Constitution, useValue: constitution },
+        { provide: AuditLog, useValue: auditLog },
+      ],
     });
   });
 
@@ -60,8 +69,17 @@ describe('ConstitutionAdminPage (NKB-702)', () => {
       page.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
       await fixture.whenStable();
     };
+    /** Chooses a button in the confirmation dialog, which PrimeNG puts at the end of the body. */
+    const answer = async (label: 'Publish' | 'Cancel') => {
+      [...document.querySelectorAll<HTMLButtonElement>('.p-confirmdialog button')]
+        .find((button) => button.textContent?.trim() === label)!
+        .click();
+      await new Promise((resolve) => setTimeout(resolve));
+      await fixture.whenStable();
+    };
     const text = () => page.textContent!.replace(/\s+/g, ' ');
-    return { fixture, page, internals, type, fillIn, send, text };
+    const screen = () => document.body.textContent!.replace(/\s+/g, ' ');
+    return { fixture, page, internals, type, fillIn, send, answer, text, screen };
   }
 
   it('lists every version, newest first, marking the current one, each opening read-only', async () => {
@@ -91,8 +109,29 @@ describe('ConstitutionAdminPage (NKB-702)', () => {
     expect(text()).toContain('None yet.');
   });
 
+  it('names who published each version only when the admin is known', async () => {
+    auditLog.actors.mockResolvedValue([]);
+    const { page } = await render();
+    const dates = [...page.querySelectorAll('.versions .muted')].map((line) =>
+      line.textContent!.replace(/\s+/g, ' ').trim(),
+    );
+
+    expect(dates).toEqual([
+      'In effect from 1 December 2026. Published 20 November 2026, 09:30',
+      'In effect from 1 December 2026. Published 20 November 2026, 09:30',
+    ]);
+  });
+
+  it('still lists the versions if the admins cannot be read, without who published them', async () => {
+    auditLog.actors.mockRejectedValue(new Error('offline'));
+    const { page, text } = await render();
+
+    expect(page.querySelectorAll('.versions li')).toHaveLength(2);
+    expect(text()).not.toContain('by Efua Asante');
+  });
+
   it('publishes a version, trimmed, after confirming, then lists it (FR-6.4)', async () => {
-    const { fillIn, send, text } = await render();
+    const { fillIn, send, answer, text, screen } = await render();
     await fillIn();
     constitution.loadIndex.mockResolvedValue({
       current: summary('v3', '3.0'),
@@ -100,7 +139,11 @@ describe('ConstitutionAdminPage (NKB-702)', () => {
     });
     await send();
 
-    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('cannot be changed'));
+    expect(screen()).toContain('Publish version 3.0?');
+    expect(screen()).toContain('it cannot be changed or deleted afterwards');
+    expect(constitution.publish).not.toHaveBeenCalled();
+    await answer('Publish');
+
     expect(constitution.publish).toHaveBeenCalledWith({
       version: '3.0',
       effectiveDate: '2027-01-01',
@@ -112,10 +155,10 @@ describe('ConstitutionAdminPage (NKB-702)', () => {
   });
 
   it('publishes nothing if the admin does not confirm', async () => {
-    vi.mocked(window.confirm).mockReturnValue(false);
-    const { fillIn, send } = await render();
+    const { fillIn, send, answer } = await render();
     await fillIn();
     await send();
+    await answer('Cancel');
 
     expect(constitution.publish).not.toHaveBeenCalled();
   });
@@ -159,9 +202,10 @@ describe('ConstitutionAdminPage (NKB-702)', () => {
     constitution.publish.mockRejectedValue(
       new ApiError(409, 'Version 3.0 has already been published'),
     );
-    const { fillIn, send, text, page } = await render();
+    const { fillIn, send, answer, text, page } = await render();
     await fillIn();
     await send();
+    await answer('Publish');
 
     expect(text()).toContain('Version 3.0 has already been published');
     expect(page.querySelector<HTMLInputElement>('#constitution-version')!.value).toBe(' 3.0 ');
