@@ -194,8 +194,7 @@ describe('POST /v1/constitution/accept (FR-6.9, FR-6.11, NKB-703)', () => {
     await publish(VERSION);
     const [[firstPath]] = versions();
     const first = firstPath.split('/')[1];
-    current = ((await (await publish({ ...VERSION, version: '2.0' })).json()) as { id: string })
-      .id;
+    current = ((await (await publish({ ...VERSION, version: '2.0' })).json()) as { id: string }).id;
     firestore.docs.set('members/ama', {
       firstNames: 'Ama',
       status: 'active',
@@ -288,7 +287,11 @@ describe('POST /v1/constitution/accept (FR-6.9, FR-6.11, NKB-703)', () => {
 
   it.each([
     ['no version', {}, 'Say which version you accept'],
-    ['another field', { versionId: 'x', constitutionVersion: '9' }, 'constitutionVersion cannot be set'],
+    [
+      'another field',
+      { versionId: 'x', constitutionVersion: '9' },
+      'constitutionVersion cannot be set',
+    ],
   ])('refuses %s', async (_case, body, message) => {
     expect(await errorOf(await accept(body))).toMatchObject({ status: 400, error: message });
   });

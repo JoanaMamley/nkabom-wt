@@ -62,7 +62,12 @@ function auditEntries() {
   return firestore.auditLog().map(([, entry]) => entry);
 }
 
-const FILTERS = { status: 'active', graduationYear: 2020, constitution: 'toAccept', searched: true };
+const FILTERS = {
+  status: 'active',
+  graduationYear: 2020,
+  constitution: 'toAccept',
+  searched: true,
+};
 
 describe('POST /v1/members/export (FR-3.6)', () => {
   it("records the export with the admin's identity and time, and gives the members' emails", async () => {
