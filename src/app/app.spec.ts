@@ -1,5 +1,5 @@
 import { ViewportScroller } from '@angular/common';
-import { ApplicationRef, signal } from '@angular/core';
+import { ApplicationRef, signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
@@ -7,7 +7,7 @@ import { App } from './app';
 import { routes } from './app.routes';
 import { Accounts } from './core/accounts';
 import { AppUpdates } from './core/app-updates';
-import { Membership } from './core/membership';
+import { Membership, type MemberAccess } from './core/membership';
 import { PendingRegistrations } from './core/pending-registrations';
 import { Connectivity } from './core/connectivity';
 import { FIREBASE_AUTH } from './core/firebase';
@@ -200,6 +200,52 @@ describe('App', () => {
       ['Privacy notice', '/privacy'],
       ['Terms of service', '/terms'],
     ]);
+  });
+
+  describe('the constitution in the footer (FR-6.1, NKB-701)', () => {
+    const footerLink = (compiled: HTMLElement) =>
+      compiled.querySelector<HTMLAnchorElement>('footer a[href="/constitution"]');
+    // The stand-in Membership above, whose access is a writable signal.
+    const setAccess = (access: MemberAccess) =>
+      (TestBed.inject(Membership).access as WritableSignal<MemberAccess | null>).set(access);
+
+    it('is linked once logged in', async () => {
+      TestBed.inject(Session).signedIn.set(true);
+      const compiled = await render('/privacy');
+
+      expect(footerLink(compiled)?.textContent?.trim()).toBe('Constitution');
+    });
+
+    it('is linked for a member waiting for approval, who may read it', async () => {
+      TestBed.inject(Session).signedIn.set(true);
+      setAccess('waiting');
+      const compiled = await render('/privacy');
+
+      expect(footerLink(compiled)).not.toBeNull();
+    });
+
+    it('is left out for a member not approved or deactivated, who may not open it', async () => {
+      TestBed.inject(Session).signedIn.set(true);
+      setAccess('home');
+      const compiled = await render('/privacy');
+
+      expect(footerLink(compiled)).toBeNull();
+    });
+
+    it('is linked for an admin, who has no member profile', async () => {
+      TestBed.inject(Session).signedIn.set(true);
+      TestBed.inject(Session).role.set('admin');
+      setAccess('home');
+      const compiled = await render('/privacy');
+
+      expect(footerLink(compiled)).not.toBeNull();
+    });
+
+    it('is left out for someone logged out, as only logged-in accounts may read it', async () => {
+      const compiled = await render('/privacy');
+
+      expect(footerLink(compiled)).toBeNull();
+    });
   });
 
   it('says who powers Nkabom in the footer (NKB-214)', async () => {

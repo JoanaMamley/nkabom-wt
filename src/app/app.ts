@@ -13,8 +13,10 @@ import { filter, map } from 'rxjs';
 import { ConfirmSignIn } from './confirm-sign-in/confirm-sign-in';
 import { AppUpdates } from './core/app-updates';
 import { Connectivity } from './core/connectivity';
+import { Membership } from './core/membership';
 import { Session } from './core/session';
 import { OfflinePage } from './offline/offline-page';
+import { accessForRole, memberMayOpen } from './pages';
 import { SideNav } from './side-nav/side-nav';
 import { ThemeToggle } from './theme-toggle/theme-toggle';
 
@@ -32,6 +34,7 @@ export class App {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly session = inject(Session);
+  private readonly membership = inject(Membership);
   private readonly menuButton = viewChild<ElementRef<HTMLButtonElement>>('menuButton');
 
   /** Whether the sidebar is open on a phone, where it is a menu over the page (NKB-214). */
@@ -79,4 +82,16 @@ export class App {
   protected readonly showNav = computed(
     () => !this.fullScreen() && this.online() && this.session.signedIn(),
   );
+
+  /**
+   * The constitution in the footer (FR-6.1, NKB-701), for those who may open it, as in the
+   * sidebar: admins and approved or pending members, never someone logged out.
+   */
+  protected readonly showConstitution = computed(() => {
+    if (!this.session.signedIn()) {
+      return false;
+    }
+    const access = accessForRole(this.session.role(), this.membership.access());
+    return memberMayOpen(access, '/constitution');
+  });
 }

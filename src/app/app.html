@@ -63,6 +63,10 @@
           <a routerLink="/privacy">Privacy notice</a>
           <span aria-hidden="true">·</span>
           <a routerLink="/terms">Terms of service</a>
+          @if (showConstitution()) {
+            <span aria-hidden="true">·</span>
+            <a routerLink="/constitution">Constitution</a>
+          }
         </p>
         <p class="powered-by">Powered by the WomensTrust Alumni Association</p>
       </footer>

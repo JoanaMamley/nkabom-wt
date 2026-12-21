@@ -54,6 +54,15 @@ export function isMemberPage(link: string): boolean {
 }
 
 /**
+ * The pages an account may open, for the sidebar and the footer: an admin all of them; a member
+ * what their profile allows, Home only until it comes. Until the Worker gives the role (null), as
+ * when it cannot be reached, the account counts as a member.
+ */
+export function accessForRole(role: string | null, member: MemberAccess | null): MemberAccess {
+  return (role ?? 'member') === 'member' ? (member ?? 'home') : 'all';
+}
+
+/**
  * Whether a member with this access may open the page at link (NKB-306): every page for an
  * approved member; Home and the openWhilePending pages for a pending one; Home only otherwise.
  */
