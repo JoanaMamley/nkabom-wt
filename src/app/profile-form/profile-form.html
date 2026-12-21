@@ -175,8 +175,14 @@
         />
         <label id="privacy-consent-label" for="privacy-consent">
           I agree to Nkabom keeping and using my details as the
-          <a routerLink="/privacy" target="_blank" rel="noopener">privacy notice</a>
-          (opens in a new tab) explains.
+          <a
+            routerLink="/privacy"
+            target="_blank"
+            rel="noopener"
+            aria-label="privacy notice (opens in a new tab)"
+            >privacy notice</a
+          >
+          explains.
         </label>
       </div>
       <p class="hint" [class.field-error]="invalid('privacyConsent')">

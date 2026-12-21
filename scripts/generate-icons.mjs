@@ -1,5 +1,5 @@
-// Renders the PWA icons and favicon with headless Chrome: the centre symbol of the WomenTrust
-// Graduate Association logo (public/icons/mark.svg, orange on transparent) on white. The symbol
+// Renders the PWA icons and favicon with headless Chrome: the centre symbol of the WomensTrust
+// Alumni Association logo (public/icons/mark.svg, orange on transparent) on white. The symbol
 // is 60% of the icon's height, inside the central 80% circle, so the same image also works as a
 // maskable icon. A new logo needs only a new mark.svg. Run with npm run icons and commit the
 // results. Set CHROME to the Chrome binary if it is not in the default macOS location.

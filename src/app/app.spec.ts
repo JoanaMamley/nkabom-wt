@@ -106,12 +106,12 @@ describe('App', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('header')).toBeNull();
   });
 
-  it('shows the WomenTrust Graduate Association logo beside the login form', async () => {
+  it('shows the WomensTrust Alumni Association logo beside the login form', async () => {
     const compiled = await render('/login');
 
     const logo = compiled.querySelector<HTMLImageElement>('app-auth-layout img.logo');
     expect(logo?.getAttribute('src')).toBe('images/logo.svg');
-    expect(logo?.alt).toBe('WomenTrust Graduate Association');
+    expect(logo?.alt).toBe('WomensTrust Alumni Association');
   });
 
   it("puts the logo's symbol beside the name at the left of the header (NKB-214)", async () => {
@@ -206,7 +206,7 @@ describe('App', () => {
     const compiled = await render('/privacy');
 
     expect(compiled.querySelector('footer .powered-by')?.textContent?.trim()).toBe(
-      'Powered by the WomensTrust Graduate Association',
+      'Powered by the WomensTrust Alumni Association',
     );
   });
 

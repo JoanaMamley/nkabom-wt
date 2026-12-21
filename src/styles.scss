@@ -2,7 +2,7 @@
 @use 'primeicons/primeicons.css';
 
 // Light and dark theme (NKB-108, FR-8.8 to FR-8.10). Pages use these custom properties, never raw
-// colours, so both modes stay readable. The colours come from the WomenTrust Graduate Association
+// colours, so both modes stay readable. The colours come from the WomensTrust Alumni Association
 // logo (public/images/logo.svg): indigo #2d2151 and orange #d45b26. Indigo carries links, focus and
 // the brand gradient, with white on it. The orange is too light for small text on white (3.94:1),
 // so it marks controls and borders (--color-primary), and coloured words use the deeper #b2461a

@@ -44,6 +44,28 @@ export const NKABOM_PRESET = definePreset(Aura, {
       },
     },
   },
+  components: {
+    // Aura draws the select button (the registration form's "student or working" choice) as a
+    // grey bar with a white pill for the choice, which is lost on the app's pale or dark page.
+    // Give it the background and border of the other fields, and fill the choice with the main
+    // colour, so the bar and the option chosen both stand out.
+    togglebutton: {
+      root: {
+        background: '{form.field.background}',
+        hoverBackground: '{form.field.background}',
+        checkedBackground: '{form.field.background}',
+        borderColor: '{form.field.border.color}',
+        checkedBorderColor: '{form.field.border.color}',
+        checkedColor: '{primary.contrast.color}',
+      },
+      icon: {
+        checkedColor: '{primary.contrast.color}',
+      },
+      content: {
+        checkedBackground: '{primary.color}',
+      },
+    },
+  },
 });
 
 /** The class on <html> in dark mode, for PrimeNG's darkModeSelector. */
