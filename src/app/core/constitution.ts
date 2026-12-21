@@ -26,7 +26,11 @@ export interface ConstitutionVersionSummary {
   effectiveDate: string;
   summary: string;
   publishedAt: Date;
-  publishedBy: string | null;
+  /**
+   * The publishing admin's user ID, for admins to look up (users is theirs to read); null for a
+   * version saved before it was recorded. Never a name or email, as every account reads this.
+   */
+  publishedByUid: string | null;
 }
 
 /** The current version, which is the latest published, and every version newest first. */
@@ -99,7 +103,7 @@ function summaryOf(data: Record<string, unknown>): ConstitutionVersionSummary {
     effectiveDate: data['effectiveDate'] as string,
     summary: data['summary'] as string,
     publishedAt: (data['publishedAt'] as Timestamp).toDate(),
-    publishedBy: (data['publishedBy'] as string | null) ?? null,
+    publishedByUid: typeof data['publishedByUid'] === 'string' ? data['publishedByUid'] : null,
   };
 }
 

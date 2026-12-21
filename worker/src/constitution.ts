@@ -60,7 +60,7 @@ export async function publishConstitution(
       effectiveDate,
       summary,
       publishedAt: new Date(),
-      publishedBy: admin.name ?? admin.email,
+      publishedByUid: admin.uid,
     };
     const { id, ...fields } = summaryOf;
     const record: ConstitutionVersion = { ...fields, text: constitution };

@@ -44,7 +44,7 @@ const constitution = {
   effectiveDate: '2026-11-01',
   summary: 'Adds the mentorship article.',
   publishedAt: created,
-  publishedBy: 'Efua Asante',
+  publishedByUid: 'efua',
 };
 const ticks = { privacyConsent: true, constitutionVersionId: 'v2' };
 

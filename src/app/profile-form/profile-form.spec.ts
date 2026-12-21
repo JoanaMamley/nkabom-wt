@@ -22,7 +22,7 @@ describe('ProfileForm (NKB-301)', () => {
     effectiveDate: '2026-11-01',
     summary: 'Changes.',
     publishedAt: new Date(),
-    publishedBy: 'Efua Asante',
+    publishedByUid: 'efua',
     text: `# Article 1: Name\nThe association is called Nkabom, version ${number}.`,
   });
   const constitution = { loadIndex: vi.fn(), loadVersion: vi.fn() };

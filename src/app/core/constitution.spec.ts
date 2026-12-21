@@ -90,7 +90,7 @@ describe('Constitution', () => {
     effectiveDate: '2026-12-01',
     summary: 'First.',
     publishedAt: published,
-    publishedBy: 'Efua Asante',
+    publishedByUid: 'efua',
   };
 
   it('reads the current version and the list with their times as dates', () => {
@@ -98,6 +98,14 @@ describe('Constitution', () => {
 
     expect(index.current).toEqual({ ...summary, publishedAt: published.toDate() });
     expect(index.versions.map(({ id }) => id)).toEqual(['v1', 'v0']);
+  });
+
+  it('gives no publisher for a version saved before the ID was recorded', () => {
+    const older: Record<string, unknown> = { ...summary };
+    delete older['publishedByUid'];
+    const index = toIndex({ current: older, versions: [older] });
+
+    expect(index.current.publishedByUid).toBeNull();
   });
 
   it('reads one version with its text', () => {
