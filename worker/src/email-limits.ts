@@ -1,6 +1,7 @@
 import type { Env } from './env';
 import { runTransaction } from './firestore';
-import type { EmailCount } from './model';
+import { BULK_EMAILS_PER_DAY } from './email';
+import { BULK_EMAILS, type BulkEmailCount, type EmailCount } from './model';
 
 // Limits on the emails anyone can ask for: verification links (verification.ts) and password
 // reset links (password-reset.ts). Each kind counts in its own collection, one document per
@@ -83,4 +84,24 @@ export async function countEmail(
       }
     });
   return { refused: null, uncount };
+}
+
+const BULK_EMAIL_COUNT = `${BULK_EMAILS}/daily`;
+
+/**
+ * Allows up to wanted more bulk emails today (UTC), within BULK_EMAILS_PER_DAY, and counts them.
+ * Returns how many may be sent, 0 once today's are used up. Counted in a transaction, so two runs
+ * at the same moment cannot both have the whole allowance.
+ */
+export function allowBulkEmails(env: Env, wanted: number, now: number): Promise<number> {
+  const day = new Date(now).toISOString().slice(0, 10);
+  return runTransaction(env, async (tx) => {
+    const [current] = (await tx.getAll(BULK_EMAIL_COUNT)) as (BulkEmailCount | null)[];
+    const used = current?.day === day ? current.count : 0;
+    const allowed = Math.max(0, Math.min(wanted, BULK_EMAILS_PER_DAY - used));
+    if (allowed > 0) {
+      tx.set(BULK_EMAIL_COUNT, { day, count: used + allowed } satisfies BulkEmailCount);
+    }
+    return allowed;
+  });
 }

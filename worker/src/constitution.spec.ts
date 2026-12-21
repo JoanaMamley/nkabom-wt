@@ -3,9 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FakeFirestore } from './fake-firestore';
 import worker from './index';
 import { MAX_CONSTITUTION_TEXT_LENGTH } from './model';
+import type { JobMessage } from './tasks';
 import { emulatorEnv, mockEmulators, signedIn } from './test-helpers';
 
-const env = emulatorEnv();
+// The JOBS queue, where publishing starts the members' notices (NKB-704).
+let queued: JobMessage[] = [];
+const env = emulatorEnv({
+  JOBS: { send: async (body: JobMessage) => void queued.push(body) } as never,
+});
 
 const TEXT = [
   'We, the alumnae of WomensTrust,',
@@ -29,6 +34,7 @@ let firestore: FakeFirestore;
 // Kofi is an admin and Ama a member.
 beforeEach(() => {
   ({ firestore } = mockEmulators());
+  queued = [];
   firestore.docs.set('users/kofi', {
     role: 'admin',
     email: 'kofi@example.com',
@@ -114,6 +120,49 @@ describe('POST /v1/constitution (FR-6.4 to FR-6.6, NKB-702)', () => {
       constitutionVersion: '1.0',
       constitutionAcceptedAt: firestore.now,
     });
+  });
+
+  it('starts emailing the members of the new version at once (FR-6.7, NKB-704)', async () => {
+    const before = Date.now();
+    await publish(VERSION);
+
+    expect(queued).toEqual([
+      {
+        type: 'task',
+        schedule: 'daily',
+        task: 'notifyConstitution',
+        scheduledTime: expect.any(Number),
+      },
+    ]);
+    expect(queued[0].scheduledTime).toBeGreaterThanOrEqual(before);
+  });
+
+  it('publishes even if the notices cannot be queued: the daily job sends them', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const failing = emulatorEnv({
+      JOBS: {
+        send: async () => {
+          throw new Error('queue unavailable');
+        },
+      } as never,
+    });
+    const request = new Request('https://api.test/v1/constitution', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...signedIn('kofi', { role: 'admin', name: 'Kofi Boateng' }),
+      },
+      body: JSON.stringify(VERSION),
+    }) as Request<unknown, IncomingRequestCfProperties>;
+
+    const response = await worker.fetch(request, failing);
+
+    expect(response.status).toBe(201);
+    expect(versions()).toHaveLength(1);
+    expect(error).toHaveBeenCalledWith(
+      'Constitution notices not queued; the daily job will send them',
+      { error: 'queue unavailable' },
+    );
   });
 
   it('keeps earlier versions as they were, listing the newest first', async () => {

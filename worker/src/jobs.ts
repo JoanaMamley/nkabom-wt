@@ -1,4 +1,5 @@
 import { backupTask } from './backups';
+import { constitutionNoticeTask } from './constitution-notices';
 import { sendEmail } from './email';
 import type { Env } from './env';
 import { findDocuments, runTransaction, SERVER_TIME, WriteBatch, commit } from './firestore';
@@ -14,12 +15,12 @@ export { continueTask, type JobMessage, type Task } from './tasks';
 
 /**
  * The tasks each trigger runs. Cron times are UTC, which is also Ghana time. Each cron must match
- * the triggers in wrangler.jsonc. Daily tasks (backups, NKB-512, NKB-707) go in
- * daily; frequent is for checks that cannot wait a day, and each run of each task costs 3 of the
+ * the triggers in wrangler.jsonc. Daily tasks (backups, constitution notices, NKB-512, NKB-707)
+ * go in daily; frequent is for checks that cannot wait a day, and each run of each task costs 3 of the
  * account's 10,000 queue operations a day, about 860 a day per frequent task in each environment.
  */
 export const SCHEDULES = {
-  daily: { cron: '0 2 * * *', tasks: [backupTask] as Task[] },
+  daily: { cron: '0 2 * * *', tasks: [backupTask, constitutionNoticeTask] as Task[] },
   // Nothing needs it yet; a trigger with no tasks queues nothing, so it costs nothing.
   frequent: { cron: '*/5 * * * *', tasks: [] as Task[] },
 } satisfies Record<string, { cron: string; tasks: Task[] }>;
