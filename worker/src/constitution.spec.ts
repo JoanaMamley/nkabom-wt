@@ -8,7 +8,7 @@ import { emulatorEnv, mockEmulators, signedIn } from './test-helpers';
 const env = emulatorEnv();
 
 const TEXT = [
-  'We, the alumnae of WomenTrust,',
+  'We, the alumnae of WomensTrust,',
   '',
   '# Article 1: Name',
   '## Section 1.1',

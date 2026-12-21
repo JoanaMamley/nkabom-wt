@@ -1,4 +1,4 @@
-# Nkabom: the WomenTrust alumnae community
+# Nkabom: the WomensTrust alumnae community
 
 *Shape in, shape out.*
 

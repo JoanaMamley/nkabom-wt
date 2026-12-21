@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ConstitutionReader } from './constitution-reader';
 
 const TEXT = [
-  'We, the alumnae of WomenTrust,',
+  'We, the alumnae of WomensTrust,',
   '# Article 1: Name',
   'The association is called Nkabom.',
   '## Section 1.1: Seal',
@@ -42,7 +42,7 @@ describe('ConstitutionReader (NKB-701)', () => {
       'Section 1.1: Seal',
       'Section 2.1: Dues',
     ]);
-    expect(text()).toContain('We, the alumnae of WomenTrust,');
+    expect(text()).toContain('We, the alumnae of WomensTrust,');
   });
 
   it('lists every article and section in the contents, each jumping to it', async () => {

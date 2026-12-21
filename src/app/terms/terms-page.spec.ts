@@ -97,8 +97,8 @@ describe('TermsPage', () => {
   it('covers what NKB-212 asks of the terms', async () => {
     const page = await render('privacy@example.com');
 
-    expect(section(page, 'who-runs')).toContain('WomenTrust Graduate Association');
-    expect(section(page, 'who-can-join')).toContain('WomenTrust alumnae');
+    expect(section(page, 'who-runs')).toContain('WomensTrust Alumni Association');
+    expect(section(page, 'who-can-join')).toContain('WomensTrust alumnae');
     expect(section(page, 'who-can-join')).toContain('one account');
     expect(section(page, 'using')).toContain('respect');
     expect(section(page, 'constitution')).toContain('constitution');

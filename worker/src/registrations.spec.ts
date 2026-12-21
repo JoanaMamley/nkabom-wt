@@ -263,7 +263,7 @@ describe('POST /v1/registrations/{uid}/approve (FR-2.9, NKB-307)', () => {
 
 describe('POST /v1/registrations/{uid}/reject (FR-2.9, NKB-307)', () => {
   it('marks the registration rejected, with the reason in the audit log and the email', async () => {
-    const response = await reject('ama', { reason: '  Not a WomenTrust alumna. ' });
+    const response = await reject('ama', { reason: '  Not a WomensTrust alumna. ' });
 
     expect(await response.json()).toEqual({ uid: 'ama', status: 'rejected', emailed: true });
     expect(firestore.docs.get('members/ama')).toMatchObject({
@@ -275,11 +275,11 @@ describe('POST /v1/registrations/{uid}/reject (FR-2.9, NKB-307)', () => {
       {
         action: 'registration.reject',
         target: { type: 'member', id: 'ama' },
-        details: { reason: 'Not a WomenTrust alumna.' },
+        details: { reason: 'Not a WomensTrust alumna.' },
       },
     ]);
     expect(emails()[0]).toMatchObject({ to: 'ama@example.com' });
-    expect(emails()[0].text).toContain('Reason given: Not a WomenTrust alumna.');
+    expect(emails()[0].text).toContain('Reason given: Not a WomensTrust alumna.');
   });
 
   it('takes no reason, or an empty one', async () => {

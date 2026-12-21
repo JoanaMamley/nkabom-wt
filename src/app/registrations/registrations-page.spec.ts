@@ -122,12 +122,12 @@ describe('RegistrationsPage (NKB-305, NKB-307)', () => {
     const { click, fixture, text } = await render();
     await click('Reject Esi Mensah');
     const reason = document.querySelector<HTMLTextAreaElement>('#rejection-reason')!;
-    reason.value = 'Not a WomenTrust alumna.';
+    reason.value = 'Not a WomensTrust alumna.';
     reason.dispatchEvent(new Event('input'));
     await fixture.whenStable();
     await click('Reject');
 
-    expect(registrations.reject).toHaveBeenCalledWith('esi', 'Not a WomenTrust alumna.');
+    expect(registrations.reject).toHaveBeenCalledWith('esi', 'Not a WomensTrust alumna.');
     expect(text()).toContain('Esi Mensah is rejected.');
   });
 

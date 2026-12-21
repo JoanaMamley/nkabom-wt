@@ -30,7 +30,7 @@ export const EMAIL_TEMPLATES = {
     subject: 'Confirm your email address for Nkabom',
     greeting: 'Hello,',
     paragraphs: [
-      'Thank you for signing up to Nkabom, the WomenTrust alumnae community.',
+      'Thank you for signing up to Nkabom, the WomensTrust alumnae community.',
       `Confirm your email address with the link below. It expires in ${hours(data.expiresInHours)}.`,
       'If you did not sign up, you can ignore this email.',
     ],
@@ -57,7 +57,7 @@ export const EMAIL_TEMPLATES = {
     subject: 'Set your password for Nkabom',
     greeting: `Hello ${data.name},`,
     paragraphs: [
-      'You have been made an admin of Nkabom, the WomenTrust alumnae community.',
+      'You have been made an admin of Nkabom, the WomensTrust alumnae community.',
       `Set your password with the link below before you first log in. It works once and expires in ${hours(data.expiresInHours)}.`,
       GOOGLE_FOR_ADMINS,
     ],
@@ -155,7 +155,7 @@ export const EMAIL_TEMPLATES = {
 export type EmailTemplate = keyof typeof EMAIL_TEMPLATES;
 export type EmailData<T extends EmailTemplate> = Parameters<(typeof EMAIL_TEMPLATES)[T]>[0];
 
-const SIGN_OFF = 'Nkabom, the WomenTrust alumnae community';
+const SIGN_OFF = 'Nkabom, the WomensTrust alumnae community';
 
 function hours(count: number): string {
   return count === 1 ? '1 hour' : `${count} hours`;
