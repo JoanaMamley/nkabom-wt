@@ -76,6 +76,30 @@
         }
       </div>
 
+      <!-- FR-5.10: one mentor, and one request waiting at a time (NKB-602). -->
+      @if (current(); as current) {
+        <p class="mentorship-note">
+          @if (current.status === 'accepted') {
+            @if (current.name) {
+              Your mentor is {{ current.name }}.
+            } @else {
+              You have a mentor, who is no longer in the directory.
+            }
+            You can have one mentor.
+          } @else {
+            @if (current.name) {
+              Your request to {{ current.name }} is waiting for an answer.
+            } @else {
+              Your request to a member no longer in the directory is waiting for an answer.
+            }
+            You can ask one mentor at a time.
+          }
+        </p>
+      }
+      @if (sent(); as sent) {
+        <p class="mentorship-note" role="status">{{ sent }}</p>
+      }
+
       @if (page().length > 0) {
         <ul class="grid">
           @for (mentor of page(); track mentor.uid) {
@@ -91,6 +115,28 @@
                 <p class="year">Class of {{ mentor.graduationYear }}</p>
                 @if (mentor.uid === me()) {
                   <p-tag value="You" severity="info" />
+                }
+                @if (ask(mentor); as state) {
+                  @if (state.kind === 'mentor') {
+                    <p-tag value="Your mentor" severity="success" />
+                  } @else if (state.kind === 'requested') {
+                    <p-tag value="Request sent" severity="info" />
+                  } @else if (state.kind === 'declined') {
+                    <p class="ask-later">
+                      You can ask again from {{ state.askAgainFrom | date: 'd MMMM y' }}.
+                    </p>
+                  } @else if (state.kind === 'open') {
+                    <button
+                      pButton
+                      type="button"
+                      size="small"
+                      [outlined]="true"
+                      class="ask"
+                      (click)="openAsk(mentor)"
+                    >
+                      <span pButtonLabel>Ask to be my mentor</span>
+                    </button>
+                  }
                 }
               </div>
             </li>
@@ -115,3 +161,45 @@
     }
   }
 </section>
+
+<!-- FR-5.4: a request asks to be the member's mentee, with a message (NKB-602). -->
+<p-dialog
+  [header]="asking() ? 'Ask ' + name(asking()!) + ' to be your mentor' : 'Ask to be my mentor'"
+  [visible]="asking() !== null"
+  (visibleChange)="$event ? null : closeAsk()"
+  [modal]="true"
+  [draggable]="false"
+  [closable]="!sending()"
+  [closeOnEscape]="!sending()"
+  [style]="{ width: '32rem' }"
+  [breakpoints]="{ '36rem': '95vw' }"
+>
+  <label for="mentorship-message" class="message-label">Message</label>
+  <textarea
+    pTextarea
+    id="mentorship-message"
+    rows="5"
+    [autoResize]="true"
+    [attr.maxlength]="maxMessage"
+    [ngModel]="message()"
+    (ngModelChange)="message.set($event)"
+    aria-describedby="mentorship-hint mentorship-count"
+  ></textarea>
+  <p id="mentorship-count" class="hint count-hint">{{ message().length }} / {{ maxMessage }}</p>
+  <p id="mentorship-hint" class="hint">
+    Say a little about yourself and what you would like help with. They will see your message with
+    your name, photo, course or occupation and graduation year. You can have one mentor, and ask one
+    member at a time.
+  </p>
+  @if (sendError(); as error) {
+    <p class="form-error" role="alert">{{ error }}</p>
+  }
+  <ng-template #footer>
+    <button pButton type="button" [outlined]="true" [disabled]="sending()" (click)="closeAsk()">
+      <span pButtonLabel>Cancel</span>
+    </button>
+    <button pButton type="button" [disabled]="sending()" (click)="sendAsk()">
+      <span pButtonLabel>{{ sending() ? 'Sending…' : 'Send request' }}</span>
+    </button>
+  </ng-template>
+</p-dialog>

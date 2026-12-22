@@ -18,6 +18,7 @@ export const CONSTITUTION = 'constitution';
 export const CONSTITUTION_VERSIONS = 'constitutionVersions';
 export const CONSTITUTION_NOTICES = 'constitutionNotices';
 export const BULK_EMAILS = 'bulkEmails';
+export const MENTORSHIPS = 'mentorships';
 /** constitution/current: the current version and the list of every version (ConstitutionIndex). */
 export const CONSTITUTION_INDEX = `${CONSTITUTION}/current`;
 
@@ -180,6 +181,47 @@ export type DirectoryIndex = Record<string, DirectoryEntry>;
 
 /** The field of directoryIndex/all saying when it was built from the whole directory. */
 export const DIRECTORY_INDEX_BUILT = '_builtAt';
+
+// FR-5.4 to FR-5.7: a mentorship request's stages. It starts pending (NKB-602); the mentor
+// accepts or declines it (NKB-603), the mentee may cancel it while pending, and either may end
+// it once accepted (NKB-605).
+export const MENTORSHIP_STATUSES = [
+  'pending',
+  'accepted',
+  'declined',
+  'cancelled',
+  'ended',
+] as const;
+export type MentorshipStatus = (typeof MENTORSHIP_STATUSES)[number];
+
+/**
+ * mentorships/{id}: one member's request to another to be their mentor, and the mentorship it
+ * becomes (FR-5.4 to FR-5.7). The developer decided a request only asks to be the mentor's
+ * mentee, with no topic, and that a mentee has one mentor while a mentor may have many mentees.
+ * Members are named by user ID only: names and photos come from the directory.
+ */
+export interface Mentorship {
+  menteeUid: string;
+  mentorUid: string;
+  /** What the mentee wrote, 1 to MAX_MENTORSHIP_MESSAGE characters (FR-5.4). */
+  message: string;
+  status: MentorshipStatus;
+  requestedAt: Date;
+  /** When the mentor declined (NKB-603), from which the mentee waits to ask again (FR-5.10). */
+  declinedAt?: Date;
+}
+
+/** FR-5.4: the longest message a request may carry. */
+export const MAX_MENTORSHIP_MESSAGE = 500;
+
+/**
+ * FR-5.10: how many requests a member may have waiting for an answer at once. The developer
+ * decided one, and a mentee with a mentor may send none.
+ */
+export const MAX_PENDING_REQUESTS = 1;
+
+/** FR-5.10: the days a member waits after a decline before asking the same mentor again. */
+export const RESEND_AFTER_DECLINE_DAYS = 30;
 
 // FR-8.3: the admin actions the audit log records. Add new actions here.
 export const AUDIT_ACTIONS = [

@@ -678,6 +678,7 @@ Types and collection names live in [worker/src/model.ts](worker/src/model.ts). O
 | `members/{uid}`             | Auth UID    | Profile, and status: `pending`, `active`, `rejected` or `deactivated`                                                                                       | The Worker: registration, profile edits and status changes                     |
 | `directory/{uid}`           | Auth UID    | Limited profile of an active member: name, photo, course or occupation, graduation year                                                                     | The Worker, in the same transaction as each `members` change                   |
 | `directoryIndex/all`        | `all`       | Every `directory` entry, keyed by user ID, and `_builtAt` ([The mentor directory](#the-mentor-directory))                                                   | The Worker, with each `directory` change                                       |
+| `mentorships/{id}`          | Auto ID     | A member's request to another to be their mentor: mentee, mentor, message, status ([Mentorship requests](#mentorship-requests))                             | The Worker, when a member sends a request                                      |
 | `sessions/{uid}`            | Auth UID    | When each of the account's sign-ins last called the Worker ([Session expiry](#session-expiry))                                                              | The Worker, on each call, at most once a minute                                |
 | `auditLog/{id}`             | Auto ID     | Admin actions: actor, action, target, time                                                                                                                  | The Worker, with the action it records; never edited or deleted                |
 | `constitutionVersions/{id}` | Auto ID     | One published version of the constitution: number, effective date, summary, text                                                                            | The Worker, once, when an admin publishes it; never edited or deleted          |
@@ -721,6 +722,19 @@ Reading every `directory/{uid}` would cost 1,000 of the free plan's 50,000 daily
 The daily task `buildDirectoryIndex` builds the index from the whole directory if it has never been built: on the first deploy, or after `directoryIndex/all` is deleted to have it built again. Building it sets `_builtAt`. On later days the task reads only that field. Building reads the directory and writes the index in one transaction, so a member changed at the same moment is not lost. It takes about 5 ms of CPU for 1,000 members, within the free plan's 10 ms.
 
 Photos come from `POST /v1/directory/photo-urls` with `{ uids }`, up to 50 at once. It returns `{ urls, expiresIn }`, with 10-minute links keyed by user ID, only for members still in the directory. Only callers with a directory entry of their own, or admins, may call it; anyone else gets `403`. It costs one read per member asked for, plus one for the caller. The page asks once for the members it shows.
+
+### Mentorship requests
+
+An approved member asks another to be their mentor from that member's card on the **Mentors** page, with a message of up to 500 characters (FR-5.4, NKB-602). The developer decided a request only asks to be the mentor's mentee, with no topic. A mentee has one mentor, while a mentor may have many mentees.
+
+`POST /v1/mentorships` with `{ mentorUid, message }` ([worker/src/mentorships.ts](worker/src/mentorships.ts)) creates `mentorships/{id}` as `pending`, with `menteeUid`, `mentorUid`, the trimmed message and `requestedAt`, and answers `201` with `{ id, status }`. Both members must have a directory entry, so only approved members can ask or be asked (`403` for the caller, `404` for the mentor). In the same transaction it queries the caller's own requests and the mentor's, and refuses with `409` when:
+
+- the caller already has a mentor (an `accepted` request);
+- the caller already has `MAX_PENDING_REQUESTS` (1) waiting (FR-5.10);
+- the caller has already asked this member, or this member has asked the caller or is the caller's mentee;
+- this member declined the caller less than `RESEND_AFTER_DECLINE_DAYS` (30) days ago (FR-5.10), with `code: "declined-recently"` and the date from which they may ask again.
+
+Firestore transactions are serializable, so two requests sent at once cannot both get past the limits. The two limits are constants in [worker/src/model.ts](worker/src/model.ts), with copies in [src/app/core/mentorships.ts](src/app/core/mentorships.ts) so the page can say in advance what the Worker would refuse. The rules let only the mentee and the mentor read a request, and a list must filter on `menteeUid` or `mentorUid` being the caller. Deleting an account deletes the requests it sent and received (`eraseAccount`). Accepting, declining, cancelling and ending come with NKB-603 and NKB-605, and notifying the mentor with NKB-608.
 
 ### Registrations
 

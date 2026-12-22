@@ -33,6 +33,7 @@ import {
   EMAIL_VERIFICATIONS,
   JOB_STATUS,
   MEMBERS,
+  MENTORSHIPS,
   PASSWORD_RESETS,
   SESSIONS,
   USERS,
@@ -435,6 +436,52 @@ describe('constitution (NKB-702)', () => {
   });
 });
 
+describe('mentorships (NKB-602)', () => {
+  // Ama asked Kofi to be her mentor; Yaa is neither.
+  beforeEach(async () => {
+    await seed(`${MENTORSHIPS}/m1`, {
+      menteeUid: 'ama',
+      mentorUid: 'kofi',
+      message: 'Could you guide me?',
+      status: 'pending',
+    });
+  });
+
+  it('lets the mentee and the mentor read the request', async () => {
+    await assertSucceeds(getDoc(doc(as('ama'), MENTORSHIPS, 'm1')));
+    await assertSucceeds(getDoc(doc(as('kofi'), MENTORSHIPS, 'm1')));
+  });
+
+  it('lets each list only their own, by mentee or mentor', async () => {
+    const mine = collection(as('ama'), MENTORSHIPS);
+    await assertSucceeds(getDocs(query(mine, where('menteeUid', '==', 'ama'))));
+    await assertSucceeds(
+      getDocs(query(collection(as('kofi'), MENTORSHIPS), where('mentorUid', '==', 'kofi'))),
+    );
+    await assertFails(getDocs(mine));
+    await assertFails(getDocs(query(mine, where('menteeUid', '==', 'yaa'))));
+  });
+
+  it('hides it from anyone else, and when logged out', async () => {
+    await assertFails(getDoc(doc(as('yaa'), MENTORSHIPS, 'm1')));
+    await assertFails(getDoc(doc(as('ama', { email_verified: false }), MENTORSHIPS, 'm1')));
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), MENTORSHIPS, 'm1')));
+  });
+
+  it('cannot be written from the app, so the limits cannot be skipped', async () => {
+    await assertFails(
+      setDoc(doc(as('ama'), MENTORSHIPS, 'm2'), {
+        menteeUid: 'ama',
+        mentorUid: 'yaa',
+        message: 'Hi',
+        status: 'pending',
+      }),
+    );
+    await assertFails(updateDoc(doc(as('kofi'), MENTORSHIPS, 'm1'), { status: 'accepted' }));
+    await assertFails(deleteDoc(doc(as('ama'), MENTORSHIPS, 'm1')));
+  });
+});
+
 describe('deletionRequests (NKB-309)', () => {
   beforeEach(() =>
     seed(`${DELETION_REQUESTS}/ama`, {
@@ -619,6 +666,7 @@ describe('logged out (FR-1.12, NKB-206)', () => {
     CONSTITUTION,
     CONSTITUTION_VERSIONS,
     DELETION_REQUESTS,
+    MENTORSHIPS,
     'anything',
   ];
 

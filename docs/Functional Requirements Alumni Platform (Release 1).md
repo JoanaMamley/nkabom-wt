@@ -106,13 +106,13 @@ Functional requirements, Release 1. 17 October 2026.
 - **FR-5.1** A logged-in, approved member can browse a mentor directory of all active members and send a mentorship request to any of them, including students requesting from other students.
 - **FR-5.2** The directory shows only first name, surname, photo, occupation or course of study, and graduation year. Date of birth and contact details are never shown.
 - **FR-5.3** The directory supports search by name and filtering by occupation/field and graduation year.
-- **FR-5.4** A request includes a short message describing what help is wanted and an optional topic.
+- **FR-5.4** A request includes a short message describing what help is wanted and an optional topic. Changed: the developer decided in December 2026 that a request only asks to be the other member's mentee, with a message of up to 500 characters and no topic, as the mentor helps in all areas (NKB-602).
 - **FR-5.5** The recipient is notified (FR-4.18) and can accept or decline, optionally with a short note.
 - **FR-5.6** Contact details (email, and phone if collected) are shared between the two people only after acceptance.
 - **FR-5.7** Members can cancel a pending request and end an accepted mentorship at any time.
 - **FR-5.8** Members can opt out of receiving mentorship requests with a setting in their profile. While opted out, the Request button is hidden for others. Members can switch the setting back at any time, and the change takes effect immediately.
 - **FR-5.9** Opting out does not affect requests already accepted or pending. Pending requests to a member who opts out stay visible to them until answered or cancelled.
-- **FR-5.10** A member can have at most N pending requests at once (for example 3), and cannot re-send a declined request to the same person within a set period.
+- **FR-5.10** A member can have at most N pending requests at once (for example 3), and cannot re-send a declined request to the same person within a set period. Decided: N is 1 and the period 30 days. A mentee has one mentor, so a member with a mentor sends no requests, while a mentor may have many mentees (NKB-602).
 - **FR-5.11** Members can block or report another member who sends unwanted requests.
 - **FR-5.12** Admins can see all requests and matches, remove a match, and see participation statistics (requests sent, accepted, declined).
 
@@ -182,7 +182,7 @@ The developer decides each of these.
 
 1. ~~Whether admins are blocked until they accept a new constitution version (FR-6.11).~~ Decided: yes, as members are (NKB-703).
 2. Whether to build the optional WhatsApp channel (FR-4.17) at all.
-3. The values for N pending requests (FR-5.10) and the registration reminder period (FR-2.11).
+3. The values for N pending requests (FR-5.10) and the registration reminder period (FR-2.11). Decided for FR-5.10: one pending request, and 30 days before asking again after a decline (NKB-602). The reminder period is still open.
 4. ~~Whether storing birthdays in Google Calendar counts as a transfer of data abroad that the privacy notice needs to cover.~~ Decided: the notice covers it. It says data is held by Google (Firebase, Calendar, Gmail) and Cloudflare, whose servers may be outside Ghana (NKB-201).
 5. Google's Calendar API pricing page mentions possible charges for exceeding quotas later in 2026. Usage is far below any limit, but check the page before launch.
 6. How the constitution text affects this list. Once the text is in hand, read it against these requirements before building section 6, since it may define alumna eligibility, executive roles, or election rules that change FR-2.9, section 1, or the voting feature later.
