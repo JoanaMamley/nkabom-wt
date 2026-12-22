@@ -22,7 +22,7 @@ import { sendEmail } from './email';
 import { HttpError, json } from './http';
 import { type JobMessage, queueScheduledTasks, runJobMessages } from './jobs';
 import { exportMembers } from './member-export';
-import { requestMentorship } from './mentorships';
+import { requestMentorship, respondToMentorship } from './mentorships';
 import { deactivateMember, editMember, reactivateMember } from './member-records';
 import { editProfile, register } from './members';
 import { resetPassword, sendPasswordResetEmail, setFirstPassword } from './password-reset';
@@ -79,6 +79,13 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (deletion) {
     allow(request, 'POST');
     return completeDeletion(env, await requireAccount(request, env), deletion[1]);
+  }
+  // FR-5.5: the mentor accepts or declines a mentorship request (mentorships.ts, NKB-603).
+  const answer = /^\/v1\/mentorships\/([^/]+)\/(accept|decline)$/.exec(pathname);
+  if (answer) {
+    allow(request, 'POST');
+    const account = await requireAccount(request, env);
+    return respondToMentorship(request, env, account, answer[1], answer[2] === 'accept');
   }
   // FR-2.9: an admin approves or rejects a pending registration (registrations.ts).
   const decision = /^\/v1\/registrations\/([^/]+)\/(approve|reject)$/.exec(pathname);

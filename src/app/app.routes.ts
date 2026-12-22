@@ -142,6 +142,15 @@ export const routes: Routes = [
         title: 'Mentors · Nkabom',
         canActivate: [requireApproved],
       },
+      // The member's mentorship requests, sent and received, which they answer as a mentor (FR-5.5,
+      // NKB-603). Loaded when opened.
+      {
+        path: 'mentorships',
+        loadComponent: () =>
+          import('./mentorships/mentorships-page').then((m) => m.MentorshipsPage),
+        title: 'My mentorships · Nkabom',
+        canActivate: [requireApproved],
+      },
       // The admins' counts (FR-3.9, NKB-403), from the same list as the Members page.
       {
         path: 'admin/dashboard',

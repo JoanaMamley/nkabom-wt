@@ -7,15 +7,16 @@ import {
   DIRECTORY,
   MAX_MENTORSHIP_MESSAGE,
   MAX_PENDING_REQUESTS,
+  MAX_RESPONSE_NOTE,
   MENTORSHIPS,
   type Mentorship,
   RESEND_AFTER_DECLINE_DAYS,
 } from './model';
 import type { Account } from './users';
 
-// Mentorship requests (FR-5.4, FR-5.10, NKB-602). Every limit is checked here, in the transaction
-// that creates the request, so no app or second tab can get round it. Accepting, declining,
-// cancelling and ending come with NKB-603 and NKB-605.
+// Mentorship requests (FR-5.4, FR-5.5, FR-5.10, NKB-602, NKB-603). Every limit is checked here, in
+// the transaction that creates or answers the request, so no app or second tab can get round it.
+// Cancelling and ending come with NKB-605.
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -135,4 +136,83 @@ export function checkLimits(
       'declined-recently',
     );
   }
+}
+
+/** What an answer leaves a request as, for the 409 when it is no longer waiting. */
+const ANSWERED: Record<string, string> = {
+  accepted: 'You have already accepted this request',
+  declined: 'You have already declined this request',
+  cancelled: 'This request was cancelled',
+  ended: 'This mentorship has ended',
+};
+
+/**
+ * POST /v1/mentorships/{id}/accept or /decline with { note? }: the mentor answers a request, with
+ * an optional note of up to MAX_RESPONSE_NOTE characters that the mentee reads (FR-5.5). Only the
+ * mentor named on the request may answer it, and only while it is pending: once answered, the
+ * status cannot change again here (409). Accepting also needs the mentee still in the directory
+ * and without a mentor. Answers 200 with the request's ID and new status.
+ */
+export async function respondToMentorship(
+  request: Request,
+  env: Env,
+  account: Account,
+  id: string,
+  accept: boolean,
+): Promise<Response> {
+  const { note: rawNote, ...rest } = await readJson(request);
+  const unknown = Object.keys(rest)[0];
+  if (unknown) {
+    throw new HttpError(400, `${unknown} cannot be set`);
+  }
+  if (rawNote !== undefined && rawNote !== null && typeof rawNote !== 'string') {
+    throw new HttpError(400, 'Your note must be text');
+  }
+  const note = (rawNote ?? '').trim();
+  if (note.length > MAX_RESPONSE_NOTE) {
+    throw new HttpError(400, `Your note must be at most ${MAX_RESPONSE_NOTE} characters`);
+  }
+  // Request IDs are letters and digits (autoId), as user IDs are.
+  if (!FIREBASE_UID.test(id)) {
+    throw new HttpError(404, 'There is no such request');
+  }
+
+  const status = accept ? 'accepted' : 'declined';
+  await runTransaction(env, async (tx) => {
+    const [found, mine] = await tx.getAll(`${MENTORSHIPS}/${id}`, `${DIRECTORY}/${account.uid}`);
+    const mentorship = found as unknown as Mentorship | null;
+    // Someone else's request is answered as if it did not exist, so its ID tells nothing.
+    if (!mentorship || mentorship.mentorUid !== account.uid) {
+      throw new HttpError(404, 'There is no such request');
+    }
+    if (!mine) {
+      throw new HttpError(403, 'Only approved members can answer requests');
+    }
+    if (mentorship.status !== 'pending') {
+      throw new HttpError(
+        409,
+        ANSWERED[mentorship.status] ?? 'This request has already been answered',
+        'already-answered',
+      );
+    }
+    if (accept) {
+      const [mentee] = await tx.getAll(`${DIRECTORY}/${mentorship.menteeUid}`);
+      if (!mentee) {
+        throw new HttpError(409, 'This member is no longer in the directory');
+      }
+      // A mentee has one mentor. Sending checks it too; this holds even if that changes.
+      const asMentee = await tx.find(MENTORSHIPS, 'menteeUid', mentorship.menteeUid);
+      if ([...asMentee.values()].some((other) => other['status'] === 'accepted')) {
+        throw new HttpError(409, 'This member already has a mentor');
+      }
+    }
+    tx.update(`${MENTORSHIPS}/${id}`, {
+      status,
+      respondedAt: SERVER_TIME,
+      [accept ? 'acceptedAt' : 'declinedAt']: SERVER_TIME,
+      ...(note ? { responseNote: note } : {}),
+    });
+  });
+
+  return json({ id, status });
 }

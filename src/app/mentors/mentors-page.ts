@@ -241,7 +241,9 @@ export class MentorsPage implements OnInit {
     try {
       const request = await this.mentorships.request(mentor.uid, message);
       this.requests.update((requests) => [...(requests ?? []), request]);
-      this.sent.set(`Your request was sent to ${this.name(mentor)}.`);
+      this.sent.set(
+        `Your request was sent to ${this.name(mentor)}. You will see their answer on My mentorships.`,
+      );
       this.asking.set(null);
     } catch (error) {
       this.sendError.set(error instanceof ApiError ? error.message : SOMETHING_WENT_WRONG);
