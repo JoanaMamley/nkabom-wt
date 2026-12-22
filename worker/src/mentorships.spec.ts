@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FakeFirestore } from './fake-firestore';
 import worker from './index';
-import { MAX_MENTORSHIP_MESSAGE } from './model';
+import { MAX_MENTORSHIP_MESSAGE, MAX_RESPONSE_NOTE } from './model';
 import { emulatorEnv, mockEmulators, signedIn } from './test-helpers';
 
 const env = emulatorEnv();
@@ -167,5 +167,136 @@ describe('POST /v1/mentorships (NKB-602)', () => {
   it('accepts a message of exactly the longest length', async () => {
     const message = 'x'.repeat(MAX_MENTORSHIP_MESSAGE);
     expect((await ask({ mentorUid: 'kofi', message })).status).toBe(201);
+  });
+});
+
+function answer(id: string, action: string, body: unknown = {}, uid: string | null = 'kofi') {
+  const request = new Request(`https://api.test/v1/mentorships/${id}/${action}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(uid ? signedIn(uid) : {}) },
+    body: JSON.stringify(body),
+  }) as Request<unknown, IncomingRequestCfProperties>;
+  return worker.fetch(request, env);
+}
+
+describe('POST /v1/mentorships/{id}/accept and /decline (NKB-603)', () => {
+  beforeEach(() => {
+    seed('m1', { menteeUid: 'ama', mentorUid: 'kofi', status: 'pending' });
+  });
+
+  it('accepts a request, with the note trimmed', async () => {
+    const response = await answer('m1', 'accept', { note: '  Happy to help.  ' });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ id: 'm1', status: 'accepted' });
+    expect(firestore.docs.get('mentorships/m1')).toEqual({
+      menteeUid: 'ama',
+      mentorUid: 'kofi',
+      message: 'Hello',
+      requestedAt: firestore.now,
+      status: 'accepted',
+      respondedAt: firestore.now,
+      acceptedAt: firestore.now,
+      responseNote: 'Happy to help.',
+    });
+  });
+
+  it('declines a request, recording when, which starts the wait to ask again', async () => {
+    const response = await answer('m1', 'decline');
+
+    expect(await response.json()).toEqual({ id: 'm1', status: 'declined' });
+    expect(firestore.docs.get('mentorships/m1')).toEqual({
+      menteeUid: 'ama',
+      mentorUid: 'kofi',
+      message: 'Hello',
+      requestedAt: firestore.now,
+      status: 'declined',
+      respondedAt: firestore.now,
+      declinedAt: firestore.now,
+    });
+  });
+
+  it('leaves out a blank note', async () => {
+    await answer('m1', 'decline', { note: '   ' });
+
+    expect(firestore.docs.get('mentorships/m1')).not.toHaveProperty('responseNote');
+  });
+
+  it('cannot change the status twice', async () => {
+    expect((await answer('m1', 'accept')).status).toBe(200);
+
+    for (const action of ['accept', 'decline']) {
+      const response = await answer('m1', action, { note: 'Changed my mind' });
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({
+        error: 'You have already accepted this request',
+        code: 'already-answered',
+      });
+    }
+    expect(firestore.docs.get('mentorships/m1')).toMatchObject({ status: 'accepted' });
+    expect(firestore.docs.get('mentorships/m1')).not.toHaveProperty('responseNote');
+  });
+
+  it.each(['declined', 'cancelled', 'ended'])('cannot answer a request %s', async (status) => {
+    seed('m1', { menteeUid: 'ama', mentorUid: 'kofi', status });
+
+    expect((await answer('m1', 'accept')).status).toBe(409);
+    expect(firestore.docs.get('mentorships/m1')).toMatchObject({ status });
+  });
+
+  it('lets only the mentor answer, as if anyone else’s request did not exist', async () => {
+    for (const uid of ['ama', 'yaa', 'efua']) {
+      const response = await answer('m1', 'accept', {}, uid);
+      expect(response.status).toBe(404);
+    }
+    expect((await answer('m1', 'accept', {}, null)).status).toBe(401);
+    expect((await answer('nothing', 'accept')).status).toBe(404);
+    expect((await answer('m%2F..', 'accept')).status).toBe(404);
+    expect(firestore.docs.get('mentorships/m1')).toMatchObject({ status: 'pending' });
+  });
+
+  it('is for mentors still in the directory', async () => {
+    firestore.docs.delete('directory/kofi');
+
+    expect((await answer('m1', 'decline')).status).toBe(403);
+  });
+
+  it('does not accept a mentee no longer in the directory, but lets the mentor decline', async () => {
+    firestore.docs.delete('directory/ama');
+
+    const response = await answer('m1', 'accept');
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: 'This member is no longer in the directory' });
+    expect((await answer('m1', 'decline')).status).toBe(200);
+  });
+
+  it('does not accept a mentee who already has a mentor', async () => {
+    seed('m2', { menteeUid: 'ama', mentorUid: 'yaa', status: 'accepted' });
+
+    const response = await answer('m1', 'accept');
+
+    expect(await response.json()).toEqual({ error: 'This member already has a mentor' });
+    expect(firestore.docs.get('mentorships/m1')).toMatchObject({ status: 'pending' });
+  });
+
+  it.each([
+    ['a long note', { note: 'x'.repeat(MAX_RESPONSE_NOTE + 1) }],
+    ['a note that is not text', { note: 5 }],
+    ['another field', { status: 'ended' }],
+  ])('refuses %s', async (_case, body) => {
+    expect((await answer('m1', 'accept', body)).status).toBe(400);
+    expect(firestore.docs.get('mentorships/m1')).toMatchObject({ status: 'pending' });
+  });
+
+  it('accepts a note of exactly the longest length', async () => {
+    const note = 'x'.repeat(MAX_RESPONSE_NOTE);
+    expect((await answer('m1', 'accept', { note })).status).toBe(200);
+  });
+
+  it('only answers to POST', async () => {
+    const request = new Request('https://api.test/v1/mentorships/m1/accept', {
+      headers: signedIn('kofi'),
+    }) as Request<unknown, IncomingRequestCfProperties>;
+    expect((await worker.fetch(request, env)).status).toBe(405);
   });
 });

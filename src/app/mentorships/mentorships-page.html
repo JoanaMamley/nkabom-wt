@@ -1,0 +1,219 @@
+<section class="mentorships">
+  <h1>My mentorships</h1>
+  <p class="intro">
+    The requests other members sent you, your mentees, and the requests you sent, with their
+    answers.
+  </p>
+  @switch (state()) {
+    @case ('loading') {
+      <p>Loading your mentorships…</p>
+    }
+    @case ('denied') {
+      <p>Mentorships are for approved members. If you have been approved, log in again.</p>
+    }
+    @case ('error') {
+      <p class="form-error" role="alert">{{ loadError() }}</p>
+      <div class="actions">
+        <button type="button" (click)="load()">Try again</button>
+      </div>
+    }
+    @case ('ready') {
+      @if (answered(); as answered) {
+        <p class="note" role="status">{{ answered }}</p>
+      }
+      @if (!listed() && sent().length === 0 && receivedRequests().length === 0) {
+        <p class="empty">Mentorships are for approved members listed on the Mentors page.</p>
+      } @else {
+        <!-- FR-5.5: the mentor accepts or declines, with an optional note (NKB-603). -->
+        <h2>Requests to you</h2>
+        @if (waiting().length > 0) {
+          <ul class="list">
+            @for (request of waiting(); track request.id) {
+              <li class="card">
+                <ng-container
+                  [ngTemplateOutlet]="person"
+                  [ngTemplateOutletContext]="{ uid: request.menteeUid }"
+                />
+                <div class="details">
+                  <h3 class="name">{{ name(request.menteeUid) }}</h3>
+                  <ng-container
+                    [ngTemplateOutlet]="about"
+                    [ngTemplateOutletContext]="{ uid: request.menteeUid }"
+                  />
+                  @if (request.requestedAt) {
+                    <p class="when">Asked on {{ request.requestedAt | date: 'd MMMM y' }}</p>
+                  }
+                  <blockquote class="message">{{ request.message }}</blockquote>
+                  <div class="buttons">
+                    <button
+                      pButton
+                      type="button"
+                      size="small"
+                      [disabled]="member(request.menteeUid) === null"
+                      (click)="openAnswer(request, true)"
+                    >
+                      <span pButtonLabel>Accept</span>
+                    </button>
+                    <button
+                      pButton
+                      type="button"
+                      size="small"
+                      [outlined]="true"
+                      (click)="openAnswer(request, false)"
+                    >
+                      <span pButtonLabel>Decline</span>
+                    </button>
+                  </div>
+                </div>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="empty">No requests are waiting for your answer.</p>
+        }
+
+        <h2>Your mentees</h2>
+        @if (mentees().length > 0) {
+          <ul class="list">
+            @for (request of mentees(); track request.id) {
+              <li class="card">
+                <ng-container
+                  [ngTemplateOutlet]="person"
+                  [ngTemplateOutletContext]="{ uid: request.menteeUid }"
+                />
+                <div class="details">
+                  <h3 class="name">{{ name(request.menteeUid) }}</h3>
+                  <ng-container
+                    [ngTemplateOutlet]="about"
+                    [ngTemplateOutletContext]="{ uid: request.menteeUid }"
+                  />
+                  @if (request.respondedAt) {
+                    <p class="when">
+                      Your mentee since {{ request.respondedAt | date: 'd MMMM y' }}
+                    </p>
+                  }
+                </div>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="empty">You have no mentees yet.</p>
+        }
+
+        <h2>Requests you sent</h2>
+        @if (sent().length > 0) {
+          <ul class="list">
+            @for (request of sent(); track request.id) {
+              <li class="card">
+                <ng-container
+                  [ngTemplateOutlet]="person"
+                  [ngTemplateOutletContext]="{ uid: request.mentorUid }"
+                />
+                <div class="details">
+                  <h3 class="name">{{ name(request.mentorUid) }}</h3>
+                  <ng-container
+                    [ngTemplateOutlet]="about"
+                    [ngTemplateOutletContext]="{ uid: request.mentorUid }"
+                  />
+                  <p-tag
+                    [value]="statuses[request.status].label"
+                    [severity]="statuses[request.status].severity"
+                  />
+                  <p class="when">
+                    @if (request.requestedAt) {
+                      Asked on {{ request.requestedAt | date: 'd MMMM y' }}.
+                    }
+                    @if (request.respondedAt && request.status !== 'pending') {
+                      Answered on {{ request.respondedAt | date: 'd MMMM y' }}.
+                    }
+                  </p>
+                  @if (request.responseNote) {
+                    <p class="note-label">Their note</p>
+                    <blockquote class="message">{{ request.responseNote }}</blockquote>
+                  }
+                </div>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="empty">
+            You have not asked anyone to be your mentor. Find one on the
+            <a routerLink="/mentors">Mentors</a> page.
+          </p>
+        }
+      }
+    }
+  }
+</section>
+
+<ng-template #person let-uid="uid">
+  @if (photoUrl(uid); as url) {
+    <img [src]="url" [alt]="'Photo of ' + name(uid)" class="photo" />
+  } @else {
+    <span class="photo photo-empty pi pi-user" aria-hidden="true"></span>
+  }
+</ng-template>
+
+<ng-template #about let-uid="uid">
+  @if (member(uid); as member) {
+    <p class="field">{{ member.courseOrOccupation }}</p>
+    <p class="year">Class of {{ member.graduationYear }}</p>
+  }
+</ng-template>
+
+<!-- FR-5.5: an optional note with the answer, which the member who asked reads. -->
+<p-dialog
+  [header]="
+    answering()
+      ? (answering()!.accept ? 'Accept ' : 'Decline ') +
+        name(answering()!.request.menteeUid) +
+        '’s request'
+      : 'Answer the request'
+  "
+  [visible]="answering() !== null"
+  (visibleChange)="$event ? null : closeAnswer()"
+  [modal]="true"
+  [draggable]="false"
+  [closable]="!saving()"
+  [closeOnEscape]="!saving()"
+  [style]="{ width: '32rem' }"
+  [breakpoints]="{ '36rem': '95vw' }"
+>
+  @if (answering(); as answering) {
+    <p class="dialog-lead">
+      @if (answering.accept) {
+        You will become {{ name(answering.request.menteeUid) }}’s mentor. A mentee has one mentor.
+      } @else {
+        {{ name(answering.request.menteeUid) }} can ask you again after 30 days.
+      }
+      Your answer cannot be changed afterwards.
+    </p>
+  }
+  <label for="answer-note" class="note-field-label">Note (optional)</label>
+  <textarea
+    pTextarea
+    id="answer-note"
+    rows="4"
+    [autoResize]="true"
+    [attr.maxlength]="maxNote"
+    [disabled]="saving()"
+    [ngModel]="note()"
+    (ngModelChange)="note.set($event)"
+    aria-describedby="answer-hint answer-count"
+  ></textarea>
+  <p id="answer-count" class="hint count-hint">{{ note().length }} / {{ maxNote }}</p>
+  <p id="answer-hint" class="hint">They will see your note with your answer.</p>
+  @if (answerError(); as error) {
+    <p class="form-error" role="alert">{{ error }}</p>
+  }
+  <ng-template #footer>
+    <button pButton type="button" [outlined]="true" [disabled]="saving()" (click)="closeAnswer()">
+      <span pButtonLabel>Cancel</span>
+    </button>
+    <button pButton type="button" [disabled]="saving()" (click)="sendAnswer()">
+      <span pButtonLabel>{{
+        saving() ? 'Sending…' : answering()?.accept ? 'Accept request' : 'Decline request'
+      }}</span>
+    </button>
+  </ng-template>
+</p-dialog>

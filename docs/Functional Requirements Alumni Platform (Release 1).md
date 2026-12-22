@@ -107,7 +107,7 @@ Functional requirements, Release 1. 17 October 2026.
 - **FR-5.2** The directory shows only first name, surname, photo, occupation or course of study, and graduation year. Date of birth and contact details are never shown.
 - **FR-5.3** The directory supports search by name and filtering by occupation/field and graduation year.
 - **FR-5.4** A request includes a short message describing what help is wanted and an optional topic. Changed: the developer decided in December 2026 that a request only asks to be the other member's mentee, with a message of up to 500 characters and no topic, as the mentor helps in all areas (NKB-602).
-- **FR-5.5** The recipient is notified (FR-4.18) and can accept or decline, optionally with a short note.
+- **FR-5.5** The recipient is notified (FR-4.18) and can accept or decline, optionally with a short note. The note may be up to 500 characters, and the answer cannot be changed once given (NKB-603).
 - **FR-5.6** Contact details (email, and phone if collected) are shared between the two people only after acceptance.
 - **FR-5.7** Members can cancel a pending request and end an accepted mentorship at any time.
 - **FR-5.8** Members can opt out of receiving mentorship requests with a setting in their profile. While opted out, the Request button is hidden for others. Members can switch the setting back at any time, and the change takes effect immediately.

@@ -104,16 +104,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       { label: 'Home', link: '/home', icon: 'pi-home' },
       { label: 'My profile', link: '/profile', icon: 'pi-user', openWhilePending: true },
       { label: 'Mentors', link: '/mentors', icon: 'pi-search' },
-      {
-        label: 'My mentorships',
-        link: '/mentorships',
-        icon: 'pi-comments',
-        planned: {
-          summary:
-            'The mentorship requests you have sent and received, and the contact details of your mentors and mentees once a request is accepted.',
-          stories: ['NKB-603', 'NKB-604', 'NKB-605', 'NKB-606', 'NKB-607'],
-        },
-      },
+      { label: 'My mentorships', link: '/mentorships', icon: 'pi-comments' },
       { label: 'Constitution', link: '/constitution', icon: 'pi-book', openWhilePending: true },
       {
         label: 'Opportunities',

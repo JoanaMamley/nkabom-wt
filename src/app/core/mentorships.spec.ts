@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Accounts } from './accounts';
 import { Api } from './api';
 import { FIRESTORE_LOADER } from './firebase';
-import { askState, Mentorships, type MyRequest } from './mentorships';
+import { askState, Mentorships, type MyRequest, toMentorship } from './mentorships';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NOW = new Date(2026, 11, 22).getTime();
@@ -75,5 +75,53 @@ describe('Mentorships', () => {
       message: 'Could you guide me?',
     });
     expect(sent).toEqual({ id: 'm1', mentorUid: 'kofi', status: 'pending', declinedAt: null });
+  });
+
+  it('accepts or declines a request, sending the note only when there is one', async () => {
+    api.post.mockResolvedValue({ id: 'm1', status: 'accepted' });
+    const service = TestBed.inject(Mentorships);
+
+    await service.respond('m1', true, '  Happy to help.  ');
+    await service.respond('m2', false, '   ');
+
+    expect(api.post).toHaveBeenCalledWith('/v1/mentorships/m1/accept', { note: 'Happy to help.' });
+    expect(api.post).toHaveBeenCalledWith('/v1/mentorships/m2/decline', {});
+  });
+});
+
+describe('toMentorship', () => {
+  it('reads a request, with its answer and note', () => {
+    const at = (date: Date) => ({ toDate: () => date });
+    const requestedAt = new Date(2026, 11, 1);
+    const respondedAt = new Date(2026, 11, 2);
+
+    expect(
+      toMentorship('m1', {
+        menteeUid: 'ama',
+        mentorUid: 'kofi',
+        message: 'Hi',
+        status: 'declined',
+        requestedAt: at(requestedAt),
+        respondedAt: at(respondedAt),
+        declinedAt: at(respondedAt),
+        responseNote: 'Not now',
+      }),
+    ).toEqual({
+      id: 'm1',
+      menteeUid: 'ama',
+      mentorUid: 'kofi',
+      message: 'Hi',
+      status: 'declined',
+      requestedAt,
+      respondedAt,
+      declinedAt: respondedAt,
+      responseNote: 'Not now',
+    });
+  });
+
+  it('reads a request not yet answered', () => {
+    expect(
+      toMentorship('m1', { menteeUid: 'ama', mentorUid: 'kofi', message: 'Hi', status: 'pending' }),
+    ).toMatchObject({ respondedAt: null, declinedAt: null, responseNote: '' });
   });
 });

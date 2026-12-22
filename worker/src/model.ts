@@ -207,12 +207,24 @@ export interface Mentorship {
   message: string;
   status: MentorshipStatus;
   requestedAt: Date;
+  /** When the mentor accepted or declined (NKB-603). */
+  respondedAt?: Date;
+  /** When the mentor accepted (NKB-603). */
+  acceptedAt?: Date;
   /** When the mentor declined (NKB-603), from which the mentee waits to ask again (FR-5.10). */
   declinedAt?: Date;
+  /**
+   * The mentor's note with their answer, 1 to MAX_RESPONSE_NOTE characters, which the mentee
+   * reads (FR-5.5). Absent when they wrote none.
+   */
+  responseNote?: string;
 }
 
 /** FR-5.4: the longest message a request may carry. */
 export const MAX_MENTORSHIP_MESSAGE = 500;
+
+/** FR-5.5: the longest note a mentor may send with their answer. */
+export const MAX_RESPONSE_NOTE = 500;
 
 /**
  * FR-5.10: how many requests a member may have waiting for an answer at once. The developer
