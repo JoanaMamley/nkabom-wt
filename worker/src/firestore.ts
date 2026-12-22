@@ -257,6 +257,28 @@ export class Transaction extends WriteBatch {
   }
 
   /**
+   * The documents in a collection whose field equals value, keyed by document ID, as
+   * findDocuments gives them. Transactions are serializable, so a document added meanwhile that
+   * the query would have found makes one of the two transactions run again.
+   */
+  async find(collection: string, field: string, value: unknown): Promise<Map<string, Fields>> {
+    const results = (await post(this.env, 'runQuery', `query of ${collection}`, {
+      structuredQuery: {
+        from: [{ collectionId: collection }],
+        where: {
+          fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: encodeValue(value) },
+        },
+      },
+      transaction: this.id,
+    })) as { document?: RestDocument }[];
+    return new Map(
+      results.flatMap(({ document }) =>
+        document ? [[document.name.split('/').pop()!, decodeFields(document.fields ?? {})]] : [],
+      ),
+    );
+  }
+
+  /**
    * Every document in a collection, keyed by document ID, in one query: for a small collection
    * only, as the whole answer is read at once. Each document is one read.
    */

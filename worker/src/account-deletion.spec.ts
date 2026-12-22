@@ -40,6 +40,10 @@ beforeEach(async () => {
     esi: { firstNames: 'Esi' },
   });
   firestore.docs.set('sessions/ama', { signIns: {} });
+  // Ama asked Esi to be her mentor, and Kofi asked Ama; Esi's request to Kofi is not Ama's.
+  firestore.docs.set('mentorships/m1', { menteeUid: 'ama', mentorUid: 'esi', status: 'pending' });
+  firestore.docs.set('mentorships/m2', { menteeUid: 'kofi', mentorUid: 'ama', status: 'accepted' });
+  firestore.docs.set('mentorships/m3', { menteeUid: 'esi', mentorUid: 'kofi', status: 'pending' });
   firestore.docs.set('emailVerifications/ama', { count: 1 });
   firestore.docs.set('passwordResets/ama', { count: 1 });
   await PHOTOS.put(PHOTO, 'photo');
@@ -201,6 +205,10 @@ describe('POST /v1/deletion-requests/{uid}/complete', () => {
     for (const collection of ACCOUNT_COLLECTIONS) {
       expect(firestore.docs.has(`${collection}/ama`)).toBe(false);
     }
+    // Ama's mentorship requests, sent and received, but not others' (NKB-602).
+    expect(firestore.docs.has('mentorships/m1')).toBe(false);
+    expect(firestore.docs.has('mentorships/m2')).toBe(false);
+    expect(firestore.docs.has('mentorships/m3')).toBe(true);
     // Out of the directory index too, leaving the other members in it (NKB-601).
     expect(firestore.docs.get('directoryIndex/all')).toEqual({ esi: { firstNames: 'Esi' } });
     expect(await PHOTOS.get(PHOTO)).toBeNull();

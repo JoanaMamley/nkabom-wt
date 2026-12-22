@@ -8,13 +8,18 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ButtonDirective, ButtonLabel } from 'primeng/button';
+import { Dialog } from 'primeng/dialog';
 import { InputText } from 'primeng/inputtext';
 import { Paginator, type PaginatorState } from 'primeng/paginator';
 import { Select } from 'primeng/select';
 import { Tag } from 'primeng/tag';
+import { Textarea } from 'primeng/textarea';
 
 import { Accounts } from '../core/accounts';
+import { ApiError } from '../core/api';
 import {
   Directory,
   filterMentors,
@@ -23,6 +28,13 @@ import {
   sortMentors,
 } from '../core/directory';
 import { graduationYears } from '../core/members';
+import {
+  askState,
+  type AskState,
+  MAX_MESSAGE,
+  Mentorships,
+  type MyRequest,
+} from '../core/mentorships';
 import { SOMETHING_WENT_WRONG, UNREACHABLE } from '../core/messages';
 
 type State = 'loading' | 'ready' | 'denied' | 'error';
@@ -46,18 +58,34 @@ interface PhotoLink {
  * occupation and graduation year, in name order, never their date of birth or contact details.
  * Members search by name, and filter by course or occupation and by graduation year. The
  * directory is read in one go (Directory) and the rest happens in the browser; photos are fetched
- * for the members on the page only, in one call. Asking a member to mentor you comes with
- * NKB-602.
+ * for the members on the page only, in one call.
+ *
+ * An approved member asks another to be their mentor from their card (FR-5.4, NKB-602), with a
+ * message. The developer decided a mentee has one mentor and one request waiting at a time, so
+ * once a member has either, the cards say so instead of offering to ask, and a mentor who
+ * declined can be asked again after 30 days (FR-5.10). The Worker checks all of it again.
  */
 @Component({
   selector: 'app-mentors-page',
-  imports: [FormsModule, InputText, Paginator, Select, Tag],
+  imports: [
+    ButtonDirective,
+    ButtonLabel,
+    DatePipe,
+    Dialog,
+    FormsModule,
+    InputText,
+    Paginator,
+    Select,
+    Tag,
+    Textarea,
+  ],
   templateUrl: './mentors-page.html',
   styleUrl: './mentors-page.scss',
 })
 export class MentorsPage implements OnInit {
   private readonly directory = inject(Directory);
   private readonly accounts = inject(Accounts);
+  private readonly mentorships = inject(Mentorships);
   private readonly pendingTasks = inject(PendingTasks);
 
   protected readonly perPage = MENTORS_PER_PAGE;
@@ -94,6 +122,41 @@ export class MentorsPage implements OnInit {
       this.search().trim() !== '' || this.field().trim() !== '' || this.graduationYear() !== null,
   );
 
+  /**
+   * The member's own requests as a mentee; null if they could not be read, when no one is offered
+   * to ask, as the limits cannot be told.
+   */
+  protected readonly requests = signal<MyRequest[] | null>(null);
+  protected readonly maxMessage = MAX_MESSAGE;
+
+  /** Only members in the directory may ask (FR-5.1): not admins, who are not in it. */
+  protected readonly canAsk = computed(
+    () => this.requests() !== null && this.all().some(({ uid }) => uid === this.me()),
+  );
+
+  /**
+   * The member's mentor, or the mentor their waiting request is to, for the note above, which
+   * says why no one else is offered. The name is null for a member no longer in the directory,
+   * as when deactivated, whose card is not shown.
+   */
+  protected readonly current = computed(() => {
+    const open = this.requests()?.find(
+      ({ status }) => status === 'accepted' || status === 'pending',
+    );
+    if (!open) {
+      return null;
+    }
+    const mentor = this.all().find(({ uid }) => uid === open.mentorUid);
+    return { status: open.status, name: mentor ? this.name(mentor) : null };
+  });
+
+  /** The member being asked, while the dialog is open. */
+  protected readonly asking = signal<Mentor | null>(null);
+  protected readonly message = signal('');
+  protected readonly sending = signal(false);
+  protected readonly sendError = signal<string | null>(null);
+  protected readonly sent = signal<string | null>(null);
+
   private readonly photos = signal<ReadonlyMap<string, PhotoLink>>(new Map());
   private readonly fetching = new Set<string>();
 
@@ -114,9 +177,15 @@ export class MentorsPage implements OnInit {
     const done = this.pendingTasks.add();
     this.state.set('loading');
     try {
-      const [all, user] = await Promise.all([this.directory.list(), this.accounts.currentUser()]);
+      const [all, user, requests] = await Promise.all([
+        this.directory.list(),
+        this.accounts.currentUser(),
+        // Without them the directory still shows, only without asking.
+        this.mentorships.mine().catch(() => null),
+      ]);
       this.all.set(all);
       this.me.set(user?.uid ?? null);
+      this.requests.set(requests);
       this.state.set('ready');
     } catch (error) {
       const code = (error as { code?: string } | null)?.code;
@@ -129,6 +198,55 @@ export class MentorsPage implements OnInit {
       this.loadError.set(code === 'unavailable' ? UNREACHABLE : SOMETHING_WENT_WRONG);
       this.state.set('error');
     } finally {
+      done();
+    }
+  }
+
+  /** What the member may do about this mentor; null on their own card, or if they cannot ask. */
+  protected ask(mentor: Mentor): AskState | null {
+    const requests = this.requests();
+    if (!this.canAsk() || !requests || mentor.uid === this.me()) {
+      return null;
+    }
+    return askState(requests, mentor.uid, Date.now());
+  }
+
+  protected openAsk(mentor: Mentor): void {
+    this.asking.set(mentor);
+    this.message.set('');
+    this.sendError.set(null);
+    this.sent.set(null);
+  }
+
+  protected closeAsk(): void {
+    if (!this.sending()) {
+      this.asking.set(null);
+    }
+  }
+
+  /** Sends the request. The Worker may refuse it, saying why, which the dialog shows. */
+  protected async sendAsk(): Promise<void> {
+    const mentor = this.asking();
+    const message = this.message().trim();
+    if (!mentor || this.sending()) {
+      return;
+    }
+    if (message === '') {
+      this.sendError.set('Write a message to send with your request.');
+      return;
+    }
+    const done = this.pendingTasks.add();
+    this.sending.set(true);
+    this.sendError.set(null);
+    try {
+      const request = await this.mentorships.request(mentor.uid, message);
+      this.requests.update((requests) => [...(requests ?? []), request]);
+      this.sent.set(`Your request was sent to ${this.name(mentor)}.`);
+      this.asking.set(null);
+    } catch (error) {
+      this.sendError.set(error instanceof ApiError ? error.message : SOMETHING_WENT_WRONG);
+    } finally {
+      this.sending.set(false);
       done();
     }
   }

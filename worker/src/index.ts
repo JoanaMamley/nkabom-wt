@@ -22,6 +22,7 @@ import { sendEmail } from './email';
 import { HttpError, json } from './http';
 import { type JobMessage, queueScheduledTasks, runJobMessages } from './jobs';
 import { exportMembers } from './member-export';
+import { requestMentorship } from './mentorships';
 import { deactivateMember, editMember, reactivateMember } from './member-records';
 import { editProfile, register } from './members';
 import { resetPassword, sendPasswordResetEmail, setFirstPassword } from './password-reset';
@@ -185,6 +186,10 @@ async function route(request: Request, env: Env): Promise<Response> {
     case '/v1/photos/download-url':
       allow(request, 'POST');
       return getPhotoDownloadUrl(request, env, await requireAccount(request, env));
+    case '/v1/mentorships':
+      // FR-5.4, FR-5.10: a member asks another to be their mentor (mentorships.ts, NKB-602).
+      allow(request, 'POST');
+      return requestMentorship(request, env, await requireAccount(request, env));
     case '/v1/directory/photo-urls':
       // FR-5.2: photos for the mentor directory (directory.ts, NKB-601).
       allow(request, 'POST');

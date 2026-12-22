@@ -93,6 +93,16 @@ service cloud.firestore {
       allow read: if isVerified();
     }
 
+    // mentorships/{id}: a member's request to another to be their mentor (FR-5.4 to FR-5.7,
+    // NKB-602). Only the mentee and the mentor may read it, and a list must ask only for the
+    // caller's own, by menteeUid or mentorUid. Only the Worker writes them
+    // (worker/src/mentorships.ts), which checks the limits (FR-5.10).
+    match /mentorships/{id} {
+      allow read: if isVerified()
+        && (resource.data.menteeUid == request.auth.uid
+          || resource.data.mentorUid == request.auth.uid);
+    }
+
     // deletionRequests/{uid}: a member's request to delete their account (FR-2.8, NKB-309). The
     // member reads their own, to see it is waiting; admins list them through the Worker, which is
     // the only writer.

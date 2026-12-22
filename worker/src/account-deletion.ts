@@ -19,6 +19,7 @@ import {
   DIRECTORY,
   EMAIL_VERIFICATIONS,
   MEMBERS,
+  MENTORSHIPS,
   type MemberProfile,
   type MemberStatus,
   PASSWORD_RESETS,
@@ -51,8 +52,9 @@ export const ACCOUNT_COLLECTIONS = [
  * login goes first, so the account cannot sign in and write again meanwhile; a failure after it
  * can be retried, as deleting what is already gone succeeds.
  *
- * Still to come: the birthday event in the executives' calendar (FR-4.4, NKB-502), and the
- * member's mentorship requests (NKB-603 on).
+ * The member's mentorship requests go too, those they sent and those sent to them (NKB-602), as
+ * they hold the member's words and say who they asked. Still to come: the birthday event in the
+ * executives' calendar (FR-4.4, NKB-502).
  */
 export async function eraseAccount(
   env: Env,
@@ -62,9 +64,16 @@ export async function eraseAccount(
   details?: Record<string, string | null>,
 ): Promise<void> {
   await deleteAccount(env, uid);
+  const [asMentee, asMentor] = await Promise.all([
+    findDocuments(env, MENTORSHIPS, 'menteeUid', uid),
+    findDocuments(env, MENTORSHIPS, 'mentorUid', uid),
+  ]);
   const batch = new WriteBatch();
   for (const collection of ACCOUNT_COLLECTIONS) {
     batch.delete(`${collection}/${uid}`);
+  }
+  for (const id of new Set([...asMentee.keys(), ...asMentor.keys()])) {
+    batch.delete(`${MENTORSHIPS}/${id}`);
   }
   // The directory entry above, and its copy in the index (NKB-601).
   unlistFromIndex(batch, uid);
