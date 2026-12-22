@@ -314,6 +314,14 @@ export function matchesName(member: Pick<Member, 'firstNames' | 'surname'>, sear
   return `${first} ${surname}`.includes(text) || `${surname} ${first}`.includes(text);
 }
 
+/**
+ * Whether the text has the search in it, compared as names are: ignoring case, accents, hyphens,
+ * apostrophes and extra spaces, so "nurs" finds Nursing. An empty search finds everything.
+ */
+export function containsText(text: string, search: string): boolean {
+  return searchable(text).includes(searchable(search));
+}
+
 /** The members the filters let through. */
 export function filterMembers(
   members: readonly Member[],
@@ -370,7 +378,7 @@ export function sortMembers(
 }
 
 /** The graduation years the members have, latest first, for the filter. */
-export function graduationYears(members: readonly Member[]): number[] {
+export function graduationYears(members: readonly Pick<Member, 'graduationYear'>[]): number[] {
   return [...new Set(members.map(({ graduationYear }) => graduationYear))].sort((a, b) => b - a);
 }
 

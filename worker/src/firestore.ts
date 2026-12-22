@@ -7,6 +7,9 @@ import { getAccessToken } from './google';
 /** A field value that stores the time Firestore commits the write, like serverTimestamp(). */
 export const SERVER_TIME = Symbol('server time');
 
+/** A value for WriteBatch.setFields that removes the field. */
+export const DELETE_FIELD = Symbol('delete field');
+
 export type Fields = Record<string, unknown>;
 
 /** A failed Firestore call. status is Firestore's code, such as ABORTED or ALREADY_EXISTS. */
@@ -98,9 +101,17 @@ export async function findDocumentsIn(
   );
 }
 
-/** Several documents in one request, in the order given, null for a missing one. */
-export function getDocuments(env: Env, paths: string[]): Promise<(Fields | null)[]> {
-  return batchGet(env, paths);
+/**
+ * Several documents in one request, in the order given, null for a missing one. With fields, only
+ * those fields are read, which keeps the answer small for a large document; each is still one
+ * read.
+ */
+export function getDocuments(
+  env: Env,
+  paths: string[],
+  fields?: string[],
+): Promise<(Fields | null)[]> {
+  return batchGet(env, paths, undefined, fields);
 }
 
 /**
@@ -195,7 +206,8 @@ function rawDocument({ name, fields }: RestDocument): RawDocument {
 }
 
 type Write =
-  { op: 'create' | 'set' | 'update'; path: string; data: Fields } | { op: 'delete'; path: string };
+  | { op: 'create' | 'set' | 'update' | 'setFields'; path: string; data: Fields }
+  | { op: 'delete'; path: string };
 
 /** Writes for one commit, which applies all of them or none. Field names must be plain words. */
 export class WriteBatch {
@@ -219,6 +231,15 @@ export class WriteBatch {
   delete(path: string): void {
     this.writes.push({ op: 'delete', path });
   }
+
+  /**
+   * Sets the given fields, or removes those given DELETE_FIELD, leaving the document's other
+   * fields as they are, and creates the document if it is missing. Unlike the other writes, a
+   * field name may be any text, such as a user ID, as each is quoted (fieldPath).
+   */
+  setFields(path: string, data: Fields): void {
+    this.writes.push({ op: 'setFields', path, data });
+  }
 }
 
 /** A read-write transaction: Firestore locks what it reads until the writes commit. */
@@ -234,12 +255,29 @@ export class Transaction extends WriteBatch {
   getAll(...paths: string[]): Promise<(Fields | null)[]> {
     return batchGet(this.env, paths, this.id);
   }
+
+  /**
+   * Every document in a collection, keyed by document ID, in one query: for a small collection
+   * only, as the whole answer is read at once. Each document is one read.
+   */
+  async list(collection: string): Promise<Map<string, Fields>> {
+    const results = (await post(this.env, 'runQuery', `query of ${collection}`, {
+      structuredQuery: { from: [{ collectionId: collection }] },
+      transaction: this.id,
+    })) as { document?: RestDocument }[];
+    return new Map(
+      results.flatMap(({ document }) =>
+        document ? [[document.name.split('/').pop()!, decodeFields(document.fields ?? {})]] : [],
+      ),
+    );
+  }
 }
 
 async function batchGet(
   env: Env,
   paths: string[],
   transaction?: string,
+  fields?: string[],
 ): Promise<(Fields | null)[]> {
   if (paths.length === 0) {
     return [];
@@ -247,6 +285,7 @@ async function batchGet(
   const results = (await post(env, 'batchGet', `read of ${paths.join(', ')}`, {
     documents: paths.map((path) => documentName(env, path)),
     ...(transaction && { transaction }),
+    ...(fields && { mask: { fieldPaths: fields.map(fieldPath) } }),
   })) as { found?: { name: string; fields?: Record<string, FirestoreValue> } }[];
   // batchGet may answer in any order.
   const documents = new Map(
@@ -311,6 +350,15 @@ function encodeWrite(env: Env, write: Write): unknown {
   if (write.op === 'delete') {
     return { delete: name };
   }
+  if (write.op === 'setFields') {
+    // A field in the mask but not in the fields is removed. No precondition, so the document is
+    // created if it is missing.
+    const values = Object.entries(write.data).filter(([, value]) => value !== DELETE_FIELD);
+    return {
+      update: { name, fields: encodeFields(Object.fromEntries(values)) },
+      updateMask: { fieldPaths: Object.keys(write.data).map(fieldPath) },
+    };
+  }
   const entries = Object.entries(write.data);
   const values = Object.fromEntries(entries.filter(([, value]) => value !== SERVER_TIME));
   const times = entries.filter(([, value]) => value === SERVER_TIME).map(([field]) => field);
@@ -322,6 +370,14 @@ function encodeWrite(env: Env, write: Write): unknown {
       updateTransforms: times.map((fieldPath) => ({ fieldPath, setToServerValue: 'REQUEST_TIME' })),
     }),
   };
+}
+
+/**
+ * A field name as a field path: quoted in backticks, so a name that is not a plain word, such as
+ * a user ID starting with a digit, is still one field.
+ */
+export function fieldPath(field: string): string {
+  return `\`${field.replace(/[\\`]/g, '\\$&')}\``;
 }
 
 async function post(env: Env, method: string, what: string, body: unknown): Promise<unknown> {

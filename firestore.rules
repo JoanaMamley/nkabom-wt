@@ -72,6 +72,16 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/directory/$(request.auth.uid)));
     }
 
+    // directoryIndex/all: every directory entry in one document (NKB-601), so the mentor directory
+    // costs one read rather than one per member. The Worker writes it with each entry
+    // (worker/src/directory.ts), so the same members as the directory may read it, and only by
+    // its ID: there is nothing else in the collection to list.
+    match /directoryIndex/{id} {
+      allow get: if isAdmin()
+        || (isVerified()
+          && exists(/databases/$(database)/documents/directory/$(request.auth.uid)));
+    }
+
     // constitution/current and constitutionVersions/{versionId}: the constitution (FR-6.1 to
     // FR-6.5), for every logged-in account, including a member still registering, who must read
     // it before accepting it (FR-6.8). Only the Worker publishes (worker/src/constitution.ts),

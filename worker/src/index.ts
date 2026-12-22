@@ -16,6 +16,7 @@ import { acceptConstitution, publishConstitution } from './constitution';
 import { approveRegistration, listRegistrations, rejectRegistration } from './registrations';
 import { preflight, withCors } from './cors';
 import { deleteDevAccount, listDevAccounts } from './dev-accounts';
+import { getDirectoryPhotoUrls } from './directory';
 import type { Env } from './env';
 import { sendEmail } from './email';
 import { HttpError, json } from './http';
@@ -184,6 +185,10 @@ async function route(request: Request, env: Env): Promise<Response> {
     case '/v1/photos/download-url':
       allow(request, 'POST');
       return getPhotoDownloadUrl(request, env, await requireAccount(request, env));
+    case '/v1/directory/photo-urls':
+      // FR-5.2: photos for the mentor directory (directory.ts, NKB-601).
+      allow(request, 'POST');
+      return getDirectoryPhotoUrls(request, env, await requireAccount(request, env));
     case '/v1/dev/accounts':
       allow(request, 'GET');
       return listDevAccounts(env, await requireAccount(request, env));

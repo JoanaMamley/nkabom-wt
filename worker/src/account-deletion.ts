@@ -1,4 +1,5 @@
 import { recordAudit } from './audit';
+import { unlistFromIndex } from './directory';
 import { sendEmail } from './email';
 import type { Env } from './env';
 import { deleteAccount, FIREBASE_UID } from './firebase-auth';
@@ -65,6 +66,8 @@ export async function eraseAccount(
   for (const collection of ACCOUNT_COLLECTIONS) {
     batch.delete(`${collection}/${uid}`);
   }
+  // The directory entry above, and its copy in the index (NKB-601).
+  unlistFromIndex(batch, uid);
   recordAudit(batch, actor, action, { type: 'member', id: uid }, details);
   await commit(env, batch);
 

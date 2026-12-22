@@ -1,0 +1,116 @@
+.mentors {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 1rem 0 2rem;
+}
+
+.intro {
+  margin: 0.25rem 0 0;
+  color: var(--color-text-muted);
+}
+
+// The search and the two filters side by side on a computer, one under another on a phone.
+.toolbar {
+  display: grid;
+  gap: 0.75rem 1rem;
+  margin: 1rem 0 0.5rem;
+
+  @media (min-width: 48rem) {
+    grid-template-columns: 1fr 1fr 12rem;
+    align-items: end;
+  }
+}
+
+.filter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+
+  label {
+    font-weight: 600;
+  }
+
+  input {
+    box-sizing: border-box;
+    width: 100%;
+    // The body's 16px: anything smaller makes iPhones zoom in on focus.
+    font-size: 1rem;
+  }
+}
+
+.count {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  align-items: baseline;
+  margin: 0.75rem 0;
+  color: var(--color-text-muted);
+}
+
+// One column on a small phone, then as many 15rem cards as fit, up to four.
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 1rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  gap: 0.875rem;
+  align-items: flex-start;
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+}
+
+.photo {
+  display: block;
+  flex: none;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.photo-empty {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  border: 1px dashed var(--color-border);
+  color: var(--color-text-muted);
+  font-size: 1.5rem;
+}
+
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  align-items: flex-start;
+  min-width: 0;
+
+  p {
+    margin: 0;
+  }
+}
+
+.name {
+  margin: 0;
+  font-size: 1.0625rem;
+  overflow-wrap: anywhere;
+}
+
+.field {
+  overflow-wrap: anywhere;
+}
+
+.year {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.empty {
+  color: var(--color-text-muted);
+}

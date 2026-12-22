@@ -109,13 +109,22 @@ export class FakeFirestore {
       case ':rollback':
         this.open.delete(body['transaction'] as string);
         return Response.json({});
-      case ':batchGet':
+      case ':batchGet': {
+        // A mask's quoted field names, as getDocuments sends them, are the names inside.
+        const mask = (body['mask'] as { fieldPaths: string[] } | undefined)?.fieldPaths.map(
+          (path) => path.slice(1, -1),
+        );
         return Response.json(
           (body['documents'] as string[]).map((name) => {
-            const fields = this.docs.get(pathOf(name));
+            const stored = this.docs.get(pathOf(name));
+            const fields =
+              stored && mask
+                ? Object.fromEntries(Object.entries(stored).filter(([f]) => mask.includes(f)))
+                : stored;
             return fields ? { found: { name, fields: encodeFields(fields) } } : { missing: name };
           }),
         );
+      }
       case ':listCollectionIds':
         return Response.json({
           collectionIds: [...new Set([...this.docs.keys()].map((path) => path.split('/')[0]))],
@@ -232,7 +241,9 @@ export class FakeFirestore {
       let doc: Fields = fields;
       if (write.updateMask) {
         doc = { ...docs.get(path) };
-        for (const field of write.updateMask.fieldPaths) {
+        for (const path of write.updateMask.fieldPaths) {
+          // A quoted name, as setFields sends (fieldPath in firestore.ts), is the name inside.
+          const field = /^`.*`$/.test(path) ? path.slice(1, -1).replace(/\\(.)/g, '$1') : path;
           if (field in fields) {
             doc[field] = fields[field];
           } else {

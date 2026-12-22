@@ -134,6 +134,14 @@ export const routes: Routes = [
         title: 'Constitution · Nkabom',
         canActivate: [requireApproved],
       },
+      // The mentor directory (FR-5.1 to FR-5.3, NKB-601), for approved members and admins. Loaded
+      // when opened.
+      {
+        path: 'mentors',
+        loadComponent: () => import('./mentors/mentors-page').then((m) => m.MentorsPage),
+        title: 'Mentors · Nkabom',
+        canActivate: [requireApproved],
+      },
       // The admins' counts (FR-3.9, NKB-403), from the same list as the Members page.
       {
         path: 'admin/dashboard',
