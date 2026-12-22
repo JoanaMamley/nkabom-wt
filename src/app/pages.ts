@@ -103,16 +103,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     pages: [
       { label: 'Home', link: '/home', icon: 'pi-home' },
       { label: 'My profile', link: '/profile', icon: 'pi-user', openWhilePending: true },
-      {
-        label: 'Mentors',
-        link: '/mentors',
-        icon: 'pi-search',
-        planned: {
-          summary:
-            'Find alumnae by course, occupation or graduation year, and ask one to mentor you.',
-          stories: ['NKB-601', 'NKB-602'],
-        },
-      },
+      { label: 'Mentors', link: '/mentors', icon: 'pi-search' },
       {
         label: 'My mentorships',
         link: '/mentorships',

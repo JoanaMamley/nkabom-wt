@@ -339,8 +339,12 @@ describe('PATCH /v1/profile', () => {
       ...entry,
       courseOrOccupation: 'Site manager',
     });
+    // The index has the same entry (NKB-601).
+    expect(firestore.docs.get('directoryIndex/all')).toEqual({
+      ama: { ...entry, courseOrOccupation: 'Site manager' },
+    });
     expect(firestore.dataCommits).toHaveLength(1);
-    expect(firestore.dataCommits[0]).toHaveLength(2);
+    expect(firestore.dataCommits[0]).toHaveLength(3);
   });
 
   it('leaves the directory alone when only unlisted fields change', async () => {

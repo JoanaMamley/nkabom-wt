@@ -79,8 +79,9 @@ export async function getPhotoDownloadUrl(
   if (!owner) {
     throw new HttpError(400, 'Not a photo path');
   }
-  // Members see only their own photo for now; the directory (NKB-601) adds its own check here.
-  // Admins see every photo, as they see every full record (FR-3.5, NKB-204).
+  // Members see only their own photo here; other members' photos in the mentor directory come
+  // from POST /v1/directory/photo-urls (directory.ts, NKB-601). Admins see every photo, as they
+  // see every full record (FR-3.5, NKB-204).
   if (owner !== user.uid && !isAdmin(user)) {
     throw new HttpError(403, 'You cannot view this photo');
   }

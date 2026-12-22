@@ -1,0 +1,117 @@
+<section class="mentors">
+  <h1>Mentors</h1>
+  <p class="intro">
+    Every approved member of Nkabom. Search by name, or find alumnae by course, occupation or
+    graduation year.
+  </p>
+  @switch (state()) {
+    @case ('loading') {
+      <p>Loading the directory…</p>
+    }
+    @case ('denied') {
+      <p>
+        The directory is for approved members. If you have been approved, or you are an admin, log
+        in again.
+      </p>
+    }
+    @case ('error') {
+      <p class="form-error" role="alert">{{ loadError() }}</p>
+      <div class="actions">
+        <button type="button" (click)="load()">Try again</button>
+      </div>
+    }
+    @case ('ready') {
+      <div class="toolbar" role="search">
+        <div class="filter">
+          <label for="mentor-search">Search by name</label>
+          <input
+            pInputText
+            id="mentor-search"
+            type="search"
+            autocomplete="off"
+            [ngModel]="search()"
+            (ngModelChange)="setSearch($event)"
+          />
+        </div>
+        <div class="filter">
+          <label for="field-filter">Course or occupation</label>
+          <input
+            pInputText
+            id="field-filter"
+            type="search"
+            autocomplete="off"
+            placeholder="For example nursing or engineer"
+            [ngModel]="field()"
+            (ngModelChange)="setField($event)"
+          />
+        </div>
+        <div class="filter">
+          <label for="year-filter">Graduation year</label>
+          <p-select
+            inputId="year-filter"
+            [options]="yearOptions()"
+            placeholder="All years"
+            [showClear]="true"
+            [filter]="yearOptions().length > 10"
+            [ngModel]="graduationYear()"
+            (ngModelChange)="setGraduationYear($event)"
+            [fluid]="true"
+          />
+        </div>
+      </div>
+
+      <div class="count">
+        <span role="status">
+          @if (filtered()) {
+            {{ shown().length }} of {{ all().length }}
+            {{ all().length === 1 ? 'member matches' : 'members match' }}.
+          } @else {
+            {{ all().length }} {{ all().length === 1 ? 'member' : 'members' }}.
+          }
+        </span>
+        @if (filtered()) {
+          <button type="button" class="link" (click)="clearFilters()">
+            Clear search and filters
+          </button>
+        }
+      </div>
+
+      @if (page().length > 0) {
+        <ul class="grid">
+          @for (mentor of page(); track mentor.uid) {
+            <li class="card">
+              @if (photoUrl(mentor); as url) {
+                <img [src]="url" [alt]="'Photo of ' + name(mentor)" class="photo" />
+              } @else {
+                <span class="photo photo-empty pi pi-user" aria-hidden="true"></span>
+              }
+              <div class="details">
+                <h2 class="name">{{ name(mentor) }}</h2>
+                <p class="field">{{ mentor.courseOrOccupation }}</p>
+                <p class="year">Class of {{ mentor.graduationYear }}</p>
+                @if (mentor.uid === me()) {
+                  <p-tag value="You" severity="info" />
+                }
+              </div>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="empty">
+          {{ all().length === 0 ? 'No members in the directory yet.' : 'No members match.' }}
+        </p>
+      }
+
+      @if (shown().length > perPage) {
+        <p-paginator
+          [first]="first()"
+          [rows]="perPage"
+          [totalRecords]="shown().length"
+          [showCurrentPageReport]="true"
+          currentPageReportTemplate="{first} to {last} of {totalRecords}"
+          (onPageChange)="onPage($event)"
+        />
+      }
+    }
+  }
+</section>

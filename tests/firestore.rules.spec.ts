@@ -28,6 +28,8 @@ import {
   CONSTITUTION_VERSIONS,
   DELETION_REQUESTS,
   DIRECTORY,
+  DIRECTORY_INDEX,
+  DIRECTORY_INDEX_COLLECTION,
   EMAIL_VERIFICATIONS,
   JOB_STATUS,
   MEMBERS,
@@ -227,6 +229,30 @@ describe('directory', () => {
     await assertFails(updateDoc(doc(as('ama'), DIRECTORY, 'kofi'), { surname: 'Owusu' }));
     await assertFails(deleteDoc(doc(as('ama'), DIRECTORY, 'kofi')));
   });
+
+  // The whole directory in one document (NKB-601), for the same members as the directory.
+  describe('directoryIndex', () => {
+    beforeEach(async () => {
+      await seed(DIRECTORY_INDEX, { ama: entry('Ama'), kofi: entry('Kofi', 2015) });
+    });
+
+    it('lets an active member read it', async () => {
+      await assertSucceeds(getDoc(doc(as('ama'), DIRECTORY_INDEX)));
+    });
+
+    it('hides it from a pending member, a user without a profile, and when logged out', async () => {
+      await assertFails(getDoc(doc(as('esi'), DIRECTORY_INDEX)));
+      await assertFails(getDoc(doc(as('yaw'), DIRECTORY_INDEX)));
+      await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), DIRECTORY_INDEX)));
+    });
+
+    it('cannot be listed or written from the app', async () => {
+      await assertFails(getDocs(collection(as('ama'), DIRECTORY_INDEX_COLLECTION)));
+      await assertFails(setDoc(doc(as('esi'), DIRECTORY_INDEX), { esi: entry('Esi') }));
+      await assertFails(updateDoc(doc(as('ama'), DIRECTORY_INDEX), { kofi: entry('Kwame') }));
+      await assertFails(deleteDoc(doc(as('ama'), DIRECTORY_INDEX)));
+    });
+  });
 });
 
 // Admin access (NKB-204, FR-1.11): the role claim and the users record must agree.
@@ -239,6 +265,7 @@ describe('role-based access', () => {
     await seed(`${USERS}/kojo`, { role: 'primaryAdmin', email: 'kojo@example.com' });
     await seed(`${MEMBERS}/ama`, { ...newProfile(), createdAt: Timestamp.now() });
     await seed(`${DIRECTORY}/kofi`, { firstNames: 'Kofi', surname: 'Owusu' });
+    await seed(DIRECTORY_INDEX, { kofi: { firstNames: 'Kofi', surname: 'Owusu' } });
     // Both admins' sign-ins called the Worker a minute ago (NKB-205).
     for (const uid of ['efua', 'kojo']) {
       await seed(`${SESSIONS}/${uid}`, { signIns: { [SIGNED_IN]: minutesAgo(1) } });
@@ -254,6 +281,7 @@ describe('role-based access', () => {
     await assertSucceeds(getDoc(doc(db, MEMBERS, 'ama')));
     await assertSucceeds(getDocs(collection(db, MEMBERS)));
     await assertSucceeds(getDoc(doc(db, DIRECTORY, 'kofi')));
+    await assertSucceeds(getDoc(doc(db, DIRECTORY_INDEX)));
   });
 
   it('denies a member every admin read, even one claiming an admin role', async () => {
@@ -263,6 +291,7 @@ describe('role-based access', () => {
       await assertFails(getDoc(doc(db, MEMBERS, 'kofi')));
       await assertFails(getDocs(collection(db, MEMBERS)));
       await assertFails(getDoc(doc(db, DIRECTORY, 'kofi')));
+      await assertFails(getDoc(doc(db, DIRECTORY_INDEX)));
     }
   });
 
@@ -570,6 +599,7 @@ describe('an account whose email address is not verified', () => {
       await assertFails(getDoc(doc(db, MEMBERS, 'ama')));
       await assertFails(getDoc(doc(db, DIRECTORY, 'ama')));
       await assertFails(getDocs(collection(db, DIRECTORY)));
+      await assertFails(getDoc(doc(db, DIRECTORY_INDEX)));
     }
   });
 });
@@ -580,6 +610,7 @@ describe('logged out (FR-1.12, NKB-206)', () => {
     USERS,
     MEMBERS,
     DIRECTORY,
+    DIRECTORY_INDEX_COLLECTION,
     AUDIT_LOG,
     JOB_STATUS,
     EMAIL_VERIFICATIONS,

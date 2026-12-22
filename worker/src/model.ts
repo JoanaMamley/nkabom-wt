@@ -5,6 +5,9 @@
 export const USERS = 'users';
 export const MEMBERS = 'members';
 export const DIRECTORY = 'directory';
+export const DIRECTORY_INDEX_COLLECTION = 'directoryIndex';
+/** directoryIndex/all: every directory entry in one document (DirectoryIndex). */
+export const DIRECTORY_INDEX = `${DIRECTORY_INDEX_COLLECTION}/all`;
 export const AUDIT_LOG = 'auditLog';
 export const JOB_STATUS = 'jobStatus';
 export const EMAIL_VERIFICATIONS = 'emailVerifications';
@@ -161,6 +164,22 @@ export const DIRECTORY_FIELDS = [
  * per active member, written with each change to members/{uid} (directory.ts).
  */
 export type DirectoryEntry = Pick<MemberProfile, (typeof DIRECTORY_FIELDS)[number]>;
+
+/**
+ * directoryIndex/all: every directory entry, keyed by the member's user ID (NKB-601), so the
+ * mentor directory costs members one read rather than one per member: the free plan's 50,000
+ * reads a day would allow only about 50 visits at 1,000 members otherwise. Written with each
+ * directory entry (directory.ts). About 150 bytes a member, so 1,000 members are about 150 KB of
+ * Firestore's 1 MiB a document. The tighter limit is Firestore's 40,000 index entries a document:
+ * each member's map and its five fields take about 12, so the index holds about 3,300 members
+ * before writes to it fail. Besides the entries it holds DIRECTORY_INDEX_BUILT, when it was
+ * last built from the whole directory, a name no user ID can have, as user IDs are letters and
+ * digits only.
+ */
+export type DirectoryIndex = Record<string, DirectoryEntry>;
+
+/** The field of directoryIndex/all saying when it was built from the whole directory. */
+export const DIRECTORY_INDEX_BUILT = '_builtAt';
 
 // FR-8.3: the admin actions the audit log records. Add new actions here.
 export const AUDIT_ACTIONS = [

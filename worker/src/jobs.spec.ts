@@ -125,11 +125,15 @@ describe('Cron Triggers', () => {
     });
   });
 
-  it('runs only the backup each day, and nothing every 5 minutes yet', () => {
+  it('runs the backup, constitution notices and directory index each day, and nothing every 5 minutes yet', () => {
     const names = (schedule: keyof typeof SCHEDULES) =>
       SCHEDULES[schedule].tasks.filter((task) => task !== sampleTask).map(({ name }) => name);
 
-    expect(names('daily')).toEqual(['backupFirestore', 'notifyConstitution']);
+    expect(names('daily')).toEqual([
+      'backupFirestore',
+      'notifyConstitution',
+      'buildDirectoryIndex',
+    ]);
     expect(names('frequent')).toEqual([]);
   });
 

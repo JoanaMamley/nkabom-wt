@@ -476,7 +476,7 @@ Photos live in the Worker's private `PHOTOS` Workers KV namespace, one per envir
 
 Both need a sign-in, like every endpoint. The links themselves do not: they point at the Worker's own address, `/photos/{uid}/{uuid}.{ext}`, and carry an HMAC-SHA256 signature over the method, path and expiry (and, for uploads, the type and size), keyed by the `PHOTO_LINK_KEY` secret. A link that is missing, changed, expired, or used for the other method is refused with `403`.
 
-The upload link accepts only a file of the declared type (JPG, PNG or WebP) and exact size (up to 5 MB): PUT it with that `Content-Type`, and the Worker answers `204`. Send the returned `path` as `photoPath` to `POST /v1/registration` or `PATCH /v1/profile`, which accept only a photo already uploaded to the member's own `photos/{uid}/` folder. For now members can download only their own photo; admins can download any photo, and the directory (NKB-601) adds its own check in `getPhotoDownloadUrl`.
+The upload link accepts only a file of the declared type (JPG, PNG or WebP) and exact size (up to 5 MB): PUT it with that `Content-Type`, and the Worker answers `204`. Send the returned `path` as `photoPath` to `POST /v1/registration` or `PATCH /v1/profile`, which accept only a photo already uploaded to the member's own `photos/{uid}/` folder. Through `download-url` members can download only their own photo, and admins any photo. The mentor directory gets other members' photos from `POST /v1/directory/photo-urls` instead ([The mentor directory](#the-mentor-directory)).
 
 Photos are resized in the browser before they upload (NKB-302, `src/app/core/photo-resize.ts`), so the app lets members choose photos of up to 15 MB, which the Worker never sees. They are resized to 800 pixels on the longest side, as JPEG, stepping the quality down while over 150 KB. Most come out at about 100 KB, so 1,000 members use about 100 MB of KV's free 1 GB. Each upload is one of KV's free 1,000 writes a day, a limit shared by both environments and the backups (NKB-119). KV is eventually consistent: a new photo can take up to a minute to appear outside the place it was uploaded from, so the app should show the file it just uploaded rather than download it again.
 
@@ -552,10 +552,10 @@ An alternative only: Brevo needs a sending domain the project does not have. Its
 
 Reminders, clean-ups, calendar sync and backups run as tasks in the Worker ([worker/src/jobs.ts](worker/src/jobs.ts)). Each environment has two Cron Triggers, set in [worker/wrangler.jsonc](worker/wrangler.jsonc), within the free plan's 5 per account:
 
-| Schedule   | Cron          | Runs                                | For                                                    |
-| ---------- | ------------- | ----------------------------------- | ------------------------------------------------------ |
-| `daily`    | `0 2 * * *`   | 02:00 UTC, which is also Ghana time | Once-a-day work: [backups](#backups), NKB-512, NKB-707 |
-| `frequent` | `*/5 * * * *` | Every 5 minutes                     | Checks that cannot wait a day (none yet)               |
+| Schedule   | Cron          | Runs                                | For                                                                                                                        |
+| ---------- | ------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `daily`    | `0 2 * * *`   | 02:00 UTC, which is also Ghana time | Once-a-day work: [backups](#backups), constitution notices, [the directory index](#the-mentor-directory), NKB-512, NKB-707 |
+| `frequent` | `*/5 * * * *` | Every 5 minutes                     | Checks that cannot wait a day (none yet)                                                                                   |
 
 Each trigger puts one message per task on the environment's `JOBS` queue (`nkabom-jobs-staging`, `nkabom-jobs-prod`), and the queue runs each task in an invocation of its own. That way each task gets the free plan's own limits (10 ms of CPU, 50 subrequests), and one failing task never stops the others.
 
@@ -657,7 +657,7 @@ Backups hold Firestore only. Photos are in Workers KV and Auth accounts in Fireb
    node scripts/restore-backup.mjs --from production --to nkabom-prod --key ~/Downloads/nkabom-prod-firebase-adminsdk-….json
    ```
 
-   It asks you to type the project ID before writing anything. Afterwards delete the key file and empty the Bin, and delete the key in the Google Cloud console under **IAM & Admin > Service accounts > firebase-adminsdk > Keys**.
+   It asks you to type the project ID before writing anything. Then delete `directoryIndex/all` in the Firebase console: the restored copy lacks members listed since the backup, whose `directory` entries the restore leaves in place, and the next daily run rebuilds it from the directory ([The mentor directory](#the-mentor-directory)). Until then the Mentors page is empty. Afterwards delete the key file and empty the Bin, and delete the key in the Google Cloud console under **IAM & Admin > Service accounts > firebase-adminsdk > Keys**.
 
 Locally, `--from local` reads `wrangler dev`'s KV (add `--persist-to` if it was started with one), to try a restore without touching Cloudflare: fire the daily trigger as in [Running jobs locally](#running-jobs-locally), then restore.
 
@@ -677,6 +677,7 @@ Types and collection names live in [worker/src/model.ts](worker/src/model.ts). O
 | `users/{uid}`               | Auth UID    | Role: `member`, `admin` or `primaryAdmin`; an admin's name, calendar email, `status` (`active` or `deactivated`) and the constitution version they accepted | The Worker, on the account's first call, and as admins are created and managed |
 | `members/{uid}`             | Auth UID    | Profile, and status: `pending`, `active`, `rejected` or `deactivated`                                                                                       | The Worker: registration, profile edits and status changes                     |
 | `directory/{uid}`           | Auth UID    | Limited profile of an active member: name, photo, course or occupation, graduation year                                                                     | The Worker, in the same transaction as each `members` change                   |
+| `directoryIndex/all`        | `all`       | Every `directory` entry, keyed by user ID, and `_builtAt` ([The mentor directory](#the-mentor-directory))                                                   | The Worker, with each `directory` change                                       |
 | `sessions/{uid}`            | Auth UID    | When each of the account's sign-ins last called the Worker ([Session expiry](#session-expiry))                                                              | The Worker, on each call, at most once a minute                                |
 | `auditLog/{id}`             | Auto ID     | Admin actions: actor, action, target, time                                                                                                                  | The Worker, with the action it records; never edited or deleted                |
 | `constitutionVersions/{id}` | Auto ID     | One published version of the constitution: number, effective date, summary, text                                                                            | The Worker, once, when an admin publishes it; never edited or deleted          |
@@ -710,6 +711,16 @@ await runTransaction(env, async (tx) => {
 ```
 
 To show another field to members, add it to `DIRECTORY_FIELDS` in `model.ts` and check FR-5.2 and the privacy notice first. Date of birth and contact details must never be added.
+
+### The mentor directory
+
+The **Mentors** page (`/mentors`, `MentorsPage` in [src/app/mentors/](src/app/mentors/)) lists every approved member's name, photo, course or occupation and graduation year, in name order, 24 to a page (FR-5.1 to FR-5.3, NKB-601). Members search by name, filter by any part of the course or occupation, and filter by graduation year. Approved members and admins can open it; pending members are sent to Home, and the rules refuse them the data too.
+
+Reading every `directory/{uid}` would cost 1,000 of the free plan's 50,000 daily reads per visit at 1,000 members. So `syncDirectory` also keeps a copy of every entry in one document, `directoryIndex/all`, keyed by user ID, and the page reads only that: one read, about 150 KB at 1,000 members, well under Firestore's 1 MiB a document. The tighter limit is Firestore's 40,000 index entries per document. Each member's entry takes about 12 (the map and its five fields, each indexed both ways), so the document holds about 3,300 members. Past that, writes to it fail, and the directory needs splitting across several documents. It sets or removes the member's one field (`WriteBatch.setFields` in [worker/src/firestore.ts](worker/src/firestore.ts)), so the transaction never reads the index, and two members' changes never clash. Deleting an account removes its field too (`eraseAccount`). The app keeps the directory for 5 minutes (`Directory` in [src/app/core/directory.ts](src/app/core/directory.ts)) and does the searching and paging itself.
+
+The daily task `buildDirectoryIndex` builds the index from the whole directory if it has never been built: on the first deploy, or after `directoryIndex/all` is deleted to have it built again. Building it sets `_builtAt`. On later days the task reads only that field. Building reads the directory and writes the index in one transaction, so a member changed at the same moment is not lost. It takes about 5 ms of CPU for 1,000 members, within the free plan's 10 ms.
+
+Photos come from `POST /v1/directory/photo-urls` with `{ uids }`, up to 50 at once. It returns `{ urls, expiresIn }`, with 10-minute links keyed by user ID, only for members still in the directory. Only callers with a directory entry of their own, or admins, may call it; anyone else gets `403`. It costs one read per member asked for, plus one for the caller. The page asks once for the members it shows.
 
 ### Registrations
 

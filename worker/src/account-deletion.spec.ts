@@ -35,6 +35,10 @@ beforeEach(async () => {
     status: 'active',
   });
   firestore.docs.set('directory/ama', { firstNames: 'Ama Serwaa' });
+  firestore.docs.set('directoryIndex/all', {
+    ama: { firstNames: 'Ama Serwaa' },
+    esi: { firstNames: 'Esi' },
+  });
   firestore.docs.set('sessions/ama', { signIns: {} });
   firestore.docs.set('emailVerifications/ama', { count: 1 });
   firestore.docs.set('passwordResets/ama', { count: 1 });
@@ -197,6 +201,8 @@ describe('POST /v1/deletion-requests/{uid}/complete', () => {
     for (const collection of ACCOUNT_COLLECTIONS) {
       expect(firestore.docs.has(`${collection}/ama`)).toBe(false);
     }
+    // Out of the directory index too, leaving the other members in it (NKB-601).
+    expect(firestore.docs.get('directoryIndex/all')).toEqual({ esi: { firstNames: 'Esi' } });
     expect(await PHOTOS.get(PHOTO)).toBeNull();
     // Another member's photo stays.
     expect(await PHOTOS.get('photos/esi/0f8fad5b-d9cb-469f-a165-70867728950e.jpg')).not.toBeNull();
